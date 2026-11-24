@@ -1,0 +1,32 @@
+# Python / PyTorch
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Data & Checkpoints (keep heavy binaries out of git)
+data/
+datasets/
+checkpoints/
+runs/
+wandb/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.zip
+*.tar.gz
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.synctex.gz
+
+# OS / Editors
+.DS_Store
+.ipynb_checkpoints/
