@@ -28,7 +28,7 @@ class AI4MarsDataset(Dataset):
         mask_byes = self.table["label_mask"][index].as_py()["bytes"]
 
         # open and resize (smooth for photo, exact pixel for mask)
-        img = Image.open(io.BytesIO(img_bytes)).resize(
+        img = Image.open(io.BytesIO(img_bytes)).convert("L").resize(
             (self.img_size, self.img_size), Image.Resampling.BILINEAR
         )
 

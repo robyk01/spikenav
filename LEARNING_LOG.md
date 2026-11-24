@@ -18,8 +18,9 @@ Use this file to sync verified facts, formulas, and design decisions across your
 
 ## 2. CNN & Segmentation Mechanics
 - **U-Net tensor trace:** *(fill in your verified shape trace from Side Thread 2)*
-- **Why mIoU over raw pixel accuracy:** *(fill in)*
-
+- **Why mIoU over raw pixel accuracy:** 
+IoU Rock = True Positive (the ones predicted as rock that are actually rock) / False Positive (the ones predicted as rock but arent rock) + False Negative (predicted as something else and are rock instead) + True Positive
+IoU Rock = 60 / 40 + 20 + 60 = 60 / 120 = 1/2 
 ## 3. ViT / SegFormer Notes
 - **Paper:** Xie et al., *"SegFormer: Simple and Efficient Design for Semantic Segmentation with Transformers"* (NeurIPS 2021)
 - **Key mechanism:** *(fill in from Side Thread 3)*
