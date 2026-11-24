@@ -4,9 +4,9 @@
 
 ## 1. Benchmark Configuration (Lock Early & Keep Fixed)
 - **Dataset:** AI4Mars (Curiosity / Spirit / Opportunity)
-- **Input Resolution:** *(TBD in Side Thread 1 — e.g., `256x256` or `512x512`)*
+- **Input Resolution:** *1024x1024, Greyscale, resized to 512x512*
 - **Classes (4):** `0: Soil`, `1: Bedrock`, `2: Sand`, `3: Big Rock` (`255: Ignore / Unlabeled`)
-- **Train / Val / Test Split:** *(TBD — match official AI4Mars expert-labeled test set)*
+- **Train / Val / Test Split:** *80/20 on labeled train rows*
 - **Loss Function:** *(TBD — e.g., CrossEntropy + Dice)*
 
 ---
