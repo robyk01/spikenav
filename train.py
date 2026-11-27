@@ -35,11 +35,48 @@ def overfit_one_batch(model, loader, criterion, optimizer, metrics, device, step
                 f"| acc: {stats['pixel_acc']*100:.2f}% | mIoU: {stats['mIoU']*100:.2f}%"
             )
 
+def train_one_epoch(model, loader, criterion, optimizer, metrics, device):
+    model.train()
+    metrics.reset()
+    total_loss = 0.0
+
+    for images, masks in loader:
+        images, masks = images.to(device), masks.to(device)
+
+        optimizer.zero_grad()
+        logits = model(images)
+        loss = criterion(logits, masks)
+        loss.backward()
+        optimizer.step()
+
+        total_loss += loss.item()
+        metrics.update(logits, masks)
+
+    return total_loss / len(loader), metrics.compute()
+
+def evaluate(model, loader, criterion, metrics, device):
+    model.eval()
+    metrics.reset()
+    total_loss = 0.0
+
+    with torch.no_grad():
+        for images, masks in loader:
+                images, masks = images.to(device), masks.to(device)
+        
+                logits = model(images)
+                loss = criterion(logits, masks)
+        
+                total_loss += loss.item()
+                metrics.update(logits, masks)
+        
+    return total_loss / len(loader), metrics.compute()
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--overfit-one-batch", action="store_true")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--steps", type=int, default=100)
+    parser.add_argument("--epochs", type=int, default=20)
     args = parser.parse_args()
 
     device = get_device()
@@ -57,7 +94,26 @@ def main():
     if args.overfit_one_batch:
         overfit_one_batch(model, train_loader, criterion, optimizer, metrics, device, steps=args.steps)
     else:
-        pass
+        best_score = -1.0
+        for epoch in range(1, args.epochs + 1):
+            train_loss, train_stats = train_one_epoch(
+                model, train_loader, criterion, optimizer, metrics, device
+            )
+            val_loss, val_stats = evaluate(
+                model, val_loader, criterion, metrics, device
+            )
+            print(
+                f"Epoch {epoch:2d}/{args.epochs} | "
+                f"Train Loss {train_loss:.4f} | Val mIoU {val_stats['mIoU']*100:.2f}%"
+            )
+
+            if val_stats["mIoU"] > best_score:
+                best_score = val_stats["mIoU"]
+                torch.save(model.state_dict(), "best_unet.pt")
+
+            model.load_state_dict(torch.load("best_unet.pt", map_location=device, weights_only=True))
+            test_loss, test_stats = evaluate(model, test_loader, criterion, metrics, device)
+            print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']}")
 
 if __name__ == "__main__":
     main()

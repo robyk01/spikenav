@@ -26,6 +26,6 @@
 
 ## 3. Sanity-Check Gates
 - [x] `DataLoader` visual check: image + color mask overlay verified (ignore pixels clearly separated).
-- [ ] `U-Net` 1-batch overfit check ($\ge 95\%$ pixel accuracy on 4 images).
+- [x] `U-Net` 1-batch overfit check ($\ge 95\%$ pixel accuracy on 4 images).
 - [ ] `SegFormer-B0` 1-batch overfit check.
 - [ ] `Spiking U-Net` gradient flow check (verify surrogate gradients are non-zero in early encoder layers!).

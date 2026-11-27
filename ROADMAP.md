@@ -21,10 +21,10 @@
 ## 18-Day Sprint Schedule
 
 ### Phase 1: Data & CNN Foundations (Days 1–4 | Nov 24–27)
-- [ ] **Read (selective):** *AI4Mars* (Swan et al., CVPRW 2021) — dataset splits, classes (`Soil, Bedrock, Sand, Big Rock`), ignore mask handling.
-- [ ] **Learn:** PyTorch `Dataset`/`DataLoader`, `nn.Conv2d` / `MaxPool2d` / `Upsample` / skip connections, `CrossEntropyLoss(ignore_index=...)`, pixel-wise mIoU.
-- [ ] **Build (yourself):** Clean `dataset.py`, `unet.py`, `metrics.py`, and `train.py` with automatic device selection (`cuda` > `mps` > `cpu`).
-- [ ] **Gate:** Overfit 1 single batch on M3 MPS to ~95%+ pixel accuracy (proves zero bugs in shapes, masks, and gradients) before any Kaggle run.
+- [x] **Read (selective):** *AI4Mars* (Swan et al., CVPRW 2021) — dataset splits, classes (`Soil, Bedrock, Sand, Big Rock`), ignore mask handling.
+- [x] **Learn:** PyTorch `Dataset`/`DataLoader`, `nn.Conv2d` / `MaxPool2d` / `Upsample` / skip connections, `CrossEntropyLoss(ignore_index=...)`, pixel-wise mIoU.
+- [x] **Build (yourself):** Clean `dataset.py`, `unet.py`, `metrics.py`, and `train.py` with automatic device selection (`cuda` > `mps` > `cpu`).
+- [x] **Gate:** Overfit 1 single batch on M3 MPS to ~95%+ pixel accuracy (proves zero bugs in shapes, masks, and gradients) before any Kaggle run.
 
 ### Phase 2: Baselines & ViT Comparison (Days 5–7 | Nov 28–30)
 - [ ] **Learn:** Class imbalance losses (Dice / Focal), how **SegFormer-B0** (MiT encoder + MLP decoder) works without heavy positional encodings.
