@@ -1,0 +1,32 @@
+# SpikeNav — Experiment Log
+
+> **Rule:** Every model must pass the **1-Batch Overfit Gate** locally on M3 before launching full runs on Kaggle.
+
+## 1. Benchmark Configuration (Lock Early & Keep Fixed)
+- **Dataset:** AI4Mars (Curiosity / Spirit / Opportunity)
+- **Input Resolution:** *1024x1024, Greyscale, resized to 512x512*
+- **Classes (4):** `0: Soil`, `1: Bedrock`, `2: Sand`, `3: Big Rock` (`255: Ignore / Unlabeled`)
+- **Train / Val / Test Split:** *80/20 on labeled train rows*
+- **Loss Function:** *CrossEntropy + Soft Dice (ignore_index=255)*
+- **Safety Metric (`Hazard-Miss %`):** *Fraction of ground-truth hazard pixels (`Sand` or `Big Rock`) misclassified as safe (`Soil` or `Bedrock`)*
+
+---
+
+## 2. Main Comparison Table
+
+| Run ID | Model | Family | Timesteps ($T$) | Params (M) | FLOPs / SOPs (G) | Est. Energy (mJ) | mIoU (%) | Hazard-Miss (%) | Soil | Bedrock | Sand | Big Rock | Avg Firing Rate | Notes / Checkpoint |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `E01` | Custom U-Net | CNN | — | | | | | | | | | | N/A | |
+| `E02` | SegFormer-B0 | ViT | — | | | | | | | | | | N/A | |
+| `E03` | Spiking U-Net | SNN | 1 | | | | | | | | | | | |
+| `E04` | Spiking U-Net | SNN | 2 | | | | | | | | | | | |
+| `E05` | Spiking U-Net | SNN | 4 | | | | | | | | | | | |
+| `E06` | Spiking U-Net | SNN | 8 | | | | | | | | | | | |
+
+---
+
+## 3. Sanity-Check Gates
+- [x] `DataLoader` visual check: image + color mask overlay verified (ignore pixels clearly separated).
+- [x] `U-Net` 1-batch overfit check ($\ge 95\%$ pixel accuracy on 4 images).
+- [ ] `SegFormer-B0` 1-batch overfit check.
+- [ ] `Spiking U-Net` gradient flow check (verify surrogate gradients are non-zero in early encoder layers!).

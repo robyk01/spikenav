@@ -4,7 +4,7 @@
 
 **Compute Workflow:**
 - **Local (MacBook Air M3, 16 GB, MPS):** Code authoring, architecture learning, DataLoader checks, 20-line LIF experiments, and *"overfit 1 batch"* sanity checks.
-- **Cloud (Kaggle T4 / Colab GPU):** Full training epochs, SegFormer-B0 runs, and SNN timestep sweeps ($T \in \{1, 2, 4, 8\}$).
+- **Cloud (Colab Pro L4 / A100 via VS Code):** Full training epochs across all 13 shards, SegFormer-B0 runs, and SNN timestep sweeps ($T \in \{1, 2, 4, 8\}$).
 
 ---
 
@@ -29,7 +29,7 @@
 ### Phase 2: Baselines & ViT Comparison (Days 5–7 | Nov 28–30)
 - [ ] **Learn:** Class imbalance losses (Dice / Focal), how **SegFormer-B0** (MiT encoder + MLP decoder) works without heavy positional encodings.
 - [ ] **Read (selective):** *SegFormer* (Xie et al., NeurIPS 2021, Section 3).
-- [ ] **Run (Kaggle):** Full AI4Mars training for custom U-Net + SegFormer-B0; log per-class IoU and confusion matrices in `EXPERIMENTS.md`.
+- [ ] **Run (Colab Pro):** Full AI4Mars training for custom U-Net + SegFormer-B0; log per-class IoU and confusion matrices in `EXPERIMENTS.md`.
 
 ### Phase 3: SNN Core & Spiking U-Net (Days 8–12 | Dec 1–5)
 - [ ] **Learn:** Leaky Integrate-and-Fire (LIF) neuron ($V[t], \beta, V_{\text{th}}$), why step functions break backprop, surrogate gradients (BPTT), direct vs. rate encoding.
@@ -37,7 +37,7 @@
 - [ ] **Build (yourself):**
   1. Standalone 20-line LIF + surrogate-gradient toy test locally on M3.
   2. Spiking U-Net (`snnTorch` or `SpikingJelly`) matching your CNN U-Net topology as closely as possible for fair comparison.
-- [ ] **Run (Kaggle):** Timestep sweep $T \in \{1, 2, 4, 8\}$; measure average spike firing rate per layer.
+- [ ] **Run (Colab Pro):** Timestep sweep $T \in \{1, 2, 4, 8\}$; measure average spike firing rate per layer.
 
 ### Phase 4: Ablations & Energy Analysis (Days 13–16 | Dec 6–9)
 - [ ] **Compute:** Parameter count, MACs/FLOPs (CNN/ViT) vs. **SOPs** (SNN), and theoretical energy ($E_{\text{MAC}}$ vs. $E_{\text{AC}}$) at each $T$.

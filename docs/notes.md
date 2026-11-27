@@ -1,4 +1,4 @@
-# SpikeNav — Learning Log & Literature Notes
+# SpikeNav - Learning Log & Literature Notes
 
 Use this file to sync verified facts, formulas, and design decisions across your side threads so nothing gets lost.
 
@@ -15,6 +15,20 @@ Use this file to sync verified facts, formulas, and design decisions across your
 | `1` Bedrock | 50.9% | 22.4% |
 | `2` Sand | 13.7% | 26.2% |
 | `3` Big Rock | 0.94% | 0.06% |
+
+## 1.5 Recent SOTA Literature (2024-2026)
+Most newer papers on AI4Mars focus on getting higher mIoU, cutting parameters with lightweight Vision Transformers, or adding explainability, not on Spiking Neural Networks or navigation hazard asymmetry. Here is what they actually did and got:
+
+| Paper (Year / Venue) | What they wanted to fix (Purpose) | What they used & achieved |
+| :--- | :--- | :--- |
+| **Light4Mars** (2024, *ISPRS*) | Global attention in ViTs is too heavy for a rover, so make a tiny transformer for unstructured Mars terrain. | Used Squeeze Window Attention; base is ~2.57M params, and the Tiny (`Light4Mars-T`) version hits ~74.15% mIoU with only ~0.1M params and ~0.53 GFLOPs on Mars benchmarks. |
+| **MarsSeg** (2024, *IEEE TGRS*) | Standard DeepLabv3+ loses small rocks and sharp edges, so preserve multi-level local details. | Combined Mini-ASPP, Polarized Self-Attention, and SegFormer-style cues; clearly beat DeepLabv3+ mIoU on Mars surfaces, especially on small rocks. |
+| **SegMarsViT** (2024, *MDPI*) | Balance mIoU with edge-level params/FLOPs on AI4Mars. | Hit ~68.4% mIoU on AI4Mars-MSL (~8.54M params, 5.6G FLOPs), with an `xxs` version dropping down to 1.84M params and 1.16G FLOPs. |
+| **S⁵Mars** (2024, *IEEE TGRS*) | Labeling Mars photos takes too much manual work, so learn from mostly unlabeled frames. | Semi-supervised framework evaluated on S⁵Mars and AI4Mars; beat fully-supervised baselines while using minimal manual labels. |
+| **Transformers vs. CNNs** (2025, *iSpaRo*) | Directly check if ViTs actually beat CNNs for Mars rover terrain segmentation. | Benchmarked SegFormer, Mask2Former, and UPerNet against DeepLabv3+ on AI4Mars + LabelMars; showed hierarchical ViTs (like SegFormer) give better global context and cleaner boundaries. |
+| **SD-SHAP** (Apr 2026) | Rovers shouldn't trust black-box segmentation blindly, so explain *why* the model picked each terrain region. | Region-level Shapley explanations tested on AI4Mars; beat standard SHAP and LIME on stability and output alignment. |
+
+**Where SpikeNav fits:** Everyone in 2024-2026 is still using conventional ANNs (CNNs/ViTs) and mostly optimizing mIoU or XAI, while SNN segmentation papers only test on Earth datasets (Cityscapes, VOC, DSEC). I'm not trying to beat a big ViT on pure GPU mIoU; I'm mapping the mission-fit trade-off across CNN, lightweight ViT (SegFormer-B0), and SNN (Spiking U-Net) on **mIoU + Hazard-Miss Rate (not dying on Sand/Big Rock) + Energy (SOPs in mJ)**.
 
 ## 2. CNN & Segmentation Mechanics
 - **U-Net tensor trace:** 
