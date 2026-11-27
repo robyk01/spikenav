@@ -17,7 +17,7 @@ Use this file to sync verified facts, formulas, and design decisions across your
 | `3` Big Rock | 0.94% | 0.06% |
 
 ## 2. CNN & Segmentation Mechanics
-- **U-Net tensor trace:** *(fill in your verified shape trace from Side Thread 2)*
+- **U-Net tensor trace:** *(512 → 256 → 128 → 64 → 32 → 512)*
 - **Why mIoU over raw pixel accuracy:** 
 IoU Rock = True Positive (the ones predicted as rock that are actually rock) / False Positive (the ones predicted as rock but arent rock) + False Negative (predicted as something else and are rock instead) + True Positive
 IoU Rock = 60 / 40 + 20 + 60 = 60 / 120 = 1/2 
