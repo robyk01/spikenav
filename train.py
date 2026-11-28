@@ -6,6 +6,7 @@ import torch.nn as nn
 from dataset import get_dataloaders
 from metrics import SegmentationMetrics
 from unet import UNet
+from loss import CombinedLoss
 
 def get_device():
     if torch.cuda.is_available():
@@ -89,7 +90,7 @@ def main():
     model = UNet(in_channels=1, num_classes=4, base=16).to(device)
     print(f"Model loaded: {model}")
 
-    criterion = nn.CrossEntropyLoss(ignore_index=255)
+    criterion = CombinedLoss(ce_weight=0.5, sd_weight=0.5, ignore_index=255)
     print(f"Criterion init: {criterion}")
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)

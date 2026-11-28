@@ -33,3 +33,18 @@ class SoftDiceLoss(nn.Module):
         dicesoft = (2 * numer + self.eps) / (denom + self.eps) # (4,)
 
         return 1 - dicesoft.mean() # ()
+
+class CombinedLoss(nn.Module):
+    def __init__(self, ce_weight=0.5, sd_weight=0.5, ignore_index=255):
+        super().__init__()
+        self.ce = nn.CrossEntropyLoss(ignore_index=ignore_index)
+        self.sd = SoftDiceLoss(ignore_index=ignore_index)
+        self.ce_weight = ce_weight
+        self.sd_weight = sd_weight
+        self.ignore_index = ignore_index
+
+    def forward(self, logits, targets):
+        ce_loss = self.ce(logits, targets)
+        sd_loss = self.sd(logits, targets)
+
+        return self.ce_weight * ce_loss + self.sd_weight * sd_loss
