@@ -121,7 +121,7 @@ def main():
 
         model.load_state_dict(torch.load("best_unet.pt", map_location=device, weights_only=True))
         test_loss, test_stats = evaluate(model, test_loader, criterion, metrics, device)
-        print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}")
+        print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}%")
 
 if __name__ == "__main__":
     main()
