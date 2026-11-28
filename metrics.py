@@ -10,6 +10,9 @@ class SegmentationMetrics:
         self.tp = torch.zeros(self.num_classes, dtype=torch.long)
         self.fp = torch.zeros(self.num_classes, dtype=torch.long)
         self.fn = torch.zeros(self.num_classes, dtype=torch.long)
+
+        self.hazard_true = 0
+        self.hazard_missed = 0
         self.total_valid = 0
 
     @torch.no_grad()
@@ -26,6 +29,11 @@ class SegmentationMetrics:
             self.fp[c] += ((preds == c) & (targets != c)).sum().item()
             self.fn[c] += ((preds != c) & (targets == c)).sum().item()
 
+        is_hazard_gt = (targets == 2) | (targets == 3) # true Sand or Big Rock
+        is_safe_pred = (preds == 0) | (preds == 1) # predicted Soil or Bedrock
+        self.hazard_true += is_hazard_gt.sum().item()
+        self.hazard_missed += (is_hazard_gt & is_safe_pred).sum().item()
+
     def compute(self): # returns dict: mIoU, per-class IoU, pixel_acc
         iou = torch.full((self.num_classes,), float("nan"), dtype=torch.float32)
         for c in range(self.num_classes):
@@ -37,9 +45,13 @@ class SegmentationMetrics:
         pixel_acc = (
             self.tp.sum().item() / self.total_valid if self.total_valid > 0 else 0.0
         )
+        hazard_miss_rate = (
+            self.hazard_missed / self.hazard_true if self.hazard_true > 0 else 0.0
+        )
 
         return {
             "mIoU": miou,
             "per-class_iou": iou.tolist(),
-            "pixel_acc": pixel_acc
+            "pixel_acc": pixel_acc,
+            "hazard_miss_rate": hazard_miss_rate
         }

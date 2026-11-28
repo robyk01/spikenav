@@ -87,14 +87,22 @@ def main():
     )
 
     model = UNet(in_channels=1, num_classes=4, base=16).to(device)
+    print(f"Model loaded: {model}")
+
     criterion = nn.CrossEntropyLoss(ignore_index=255)
+    print(f"Criterion init: {criterion}")
+
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    print(f"Optimizer init: {optimizer}")
+
     metrics = SegmentationMetrics()
+    print(f"Metrics init: {metrics}")
 
     if args.overfit_one_batch:
         overfit_one_batch(model, train_loader, criterion, optimizer, metrics, device, steps=args.steps)
     else:
         best_score = -1.0
+        print("Training started.")
         for epoch in range(1, args.epochs + 1):
             train_loss, train_stats = train_one_epoch(
                 model, train_loader, criterion, optimizer, metrics, device
@@ -104,7 +112,7 @@ def main():
             )
             print(
                 f"Epoch {epoch:2d}/{args.epochs} | "
-                f"Train Loss {train_loss:.4f} | Val mIoU {val_stats['mIoU']*100:.2f}%"
+                f"Train Loss {train_loss:.4f} | Val mIoU {val_stats['mIoU']*100:.2f}% | Hazard Miss Rate {val_stats['hazard_miss_rate']*100:.2f}"
             )
 
             if val_stats["mIoU"] > best_score:
@@ -113,7 +121,7 @@ def main():
 
         model.load_state_dict(torch.load("best_unet.pt", map_location=device, weights_only=True))
         test_loss, test_stats = evaluate(model, test_loader, criterion, metrics, device)
-        print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']}")
+        print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}")
 
 if __name__ == "__main__":
     main()
