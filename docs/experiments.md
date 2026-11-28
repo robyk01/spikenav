@@ -17,6 +17,7 @@
 | Run ID | Model | Family | Timesteps ($T$) | Params (M) | FLOPs / SOPs (G) | Est. Energy (mJ) | mIoU (%) | Hazard-Miss (%) | Soil | Bedrock | Sand | Big Rock | Avg Firing Rate | Notes / Checkpoint |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | `E00` | Custom U-Net (dev) | CNN | — | 1.94 | — | — | 54.45 | 7.96 | 74.05 | 70.92 | 72.85 | 0.00 | N/A | Local M3 1-shard (824 train / 207 val), 5 ep, plain CE (`best_unet.pt`) |
+| `E00b` | Custom U-Net (dev) | CNN | — | 1.94 | — | — | 57.51 | 8.90 | 78.53 | 71.58 | 79.95 | 0.00 | N/A | Local M3 1-shard, 5 ep, `0.5 CE + 0.5 SoftDice` (`best_unet.pt`) |
 | `E01` | Custom U-Net | CNN | — | 1.94 | | | | | | | | | N/A | |
 | `E02` | SegFormer-B0 | ViT | — | | | | | | | | | | N/A | |
 | `E03` | Spiking U-Net | SNN | 1 | | | | | | | | | | | |
