@@ -27,8 +27,8 @@
 - [x] **Gate:** Overfit 1 single batch on M3 MPS to ~95%+ pixel accuracy (proves zero bugs in shapes, masks, and gradients) before any Kaggle run.
 
 ### Phase 2: Baselines & ViT Comparison (Days 5–7 | Nov 28–30)
-- [ ] **Learn:** Class imbalance losses (Dice / Focal), how **SegFormer-B0** (MiT encoder + MLP decoder) works without heavy positional encodings.
-- [ ] **Read (selective):** *SegFormer* (Xie et al., NeurIPS 2021, Section 3).
+- [x] **Learn:** Class imbalance losses (Dice / Focal), how **SegFormer-B0** (MiT encoder + MLP decoder) works without heavy positional encodings.
+- [x] **Read (selective):** *SegFormer* (Xie et al., NeurIPS 2021, Section 3).
 - [ ] **Run (Colab Pro):** Full AI4Mars training for custom U-Net + SegFormer-B0; log per-class IoU and confusion matrices in `EXPERIMENTS.md`.
 
 ### Phase 3: SNN Core & Spiking U-Net (Days 8–12 | Dec 1–5)
