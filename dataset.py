@@ -19,6 +19,7 @@ class AI4MarsDataset(Dataset):
                 self.images.append(img.as_py()["bytes"])
                 self.masks.append(mask.as_py()["bytes"])
             del table
+            pa.default_memory_pool().release_unused()
 
         if indices is not None:
             self.images = [self.images[i] for i in indices]
