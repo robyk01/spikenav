@@ -42,17 +42,20 @@ def train_one_epoch(model, loader, criterion, optimizer, metrics, device):
     model.train()
     metrics.reset()
     total_loss = 0.0
-    use_bf16 = (device.type == "cuda") and torch.cuda.is_bf16_supported() # for L4 GPUs
+    use_cuda = (device.type == "cuda")
+    amp_dtype = torch.bfloat16 if (use_cuda and torch.cuda.is_bf16_supported()) else torch.float16 # optimization for L4/T4 gpus
+    scaler = torch.amp.GradScaler("cuda", enabled=(use_cuda and amp_dtype == torch.float16))
 
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
 
         optimizer.zero_grad()
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_cuda):
             logits = model(images)
             loss = criterion(logits, masks)
-        loss.backward()
-        optimizer.step()
+        scaler.scale(loss).backward()
+        scaler.step(optimizer)
+        scaler.update()
 
         total_loss += loss.item()
         metrics.update(logits, masks)
@@ -63,13 +66,14 @@ def evaluate(model, loader, criterion, metrics, device):
     model.eval()
     metrics.reset()
     total_loss = 0.0
-    use_bf16 = (device.type == "cuda") and torch.cuda.is_bf16_supported()
+    use_cuda = (device.type == "cuda")
+    amp_dtype = torch.bfloat16 if (use_cuda and torch.cuda.is_bf16_supported()) else torch.float16
 
     with torch.no_grad():
         for images, masks in loader:
                 images, masks = images.to(device), masks.to(device)
 
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
+                with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_cuda):
                     logits = model(images)
                     loss = criterion(logits, masks)
         
