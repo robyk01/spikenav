@@ -2,10 +2,12 @@ import argparse
 import glob
 import torch
 import torch.nn as nn
+import os
 
 from dataset import get_dataloaders
 from metrics import SegmentationMetrics
 from unet import UNet
+from segformer import SegFormerB0
 from loss import CombinedLoss
 
 def get_device():
@@ -45,8 +47,9 @@ def train_one_epoch(model, loader, criterion, optimizer, metrics, device):
         images, masks = images.to(device), masks.to(device)
 
         optimizer.zero_grad()
-        logits = model(images)
-        loss = criterion(logits, masks)
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=(device.type == "cuda")):
+            logits = model(images)
+            loss = criterion(logits, masks)
         loss.backward()
         optimizer.step()
 
@@ -63,9 +66,10 @@ def evaluate(model, loader, criterion, metrics, device):
     with torch.no_grad():
         for images, masks in loader:
                 images, masks = images.to(device), masks.to(device)
-        
-                logits = model(images)
-                loss = criterion(logits, masks)
+
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=(device.type == "cuda")):
+                    logits = model(images)
+                    loss = criterion(logits, masks)
         
                 total_loss += loss.item()
                 metrics.update(logits, masks)
@@ -78,6 +82,9 @@ def main():
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--model", type=str, default="unet")
+    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--num_workers", type=int, default=0)
     args = parser.parse_args()
 
     device = get_device()
@@ -87,17 +94,23 @@ def main():
         train_paths, test_paths, batch_size=args.batch_size
     )
 
-    model = UNet(in_channels=1, num_classes=4, base=16).to(device)
+    if args.model == "segformer":
+        model = SegFormerB0(num_classes=4).to(device)
+    else:
+        model = UNet(in_channels=1, num_classes=4, base=16).to(device)
     print(f"Model loaded: {model}")
 
     criterion = CombinedLoss(ce_weight=0.5, sd_weight=0.5, ignore_index=255)
     print(f"Criterion init: {criterion}")
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     print(f"Optimizer init: {optimizer}")
 
     metrics = SegmentationMetrics()
     print(f"Metrics init: {metrics}")
+
+    os.makedirs("checkpoints", exist_ok=True)
+    ckpt_path = f"checkpoints/best_{args.model}.pt"
 
     if args.overfit_one_batch:
         overfit_one_batch(model, train_loader, criterion, optimizer, metrics, device, steps=args.steps)
@@ -118,9 +131,10 @@ def main():
 
             if val_stats["mIoU"] > best_score:
                 best_score = val_stats["mIoU"]
-                torch.save(model.state_dict(), "best_unet.pt")
+                torch.save(model.state_dict(), ckpt_path)
 
-        model.load_state_dict(torch.load("best_unet.pt", map_location=device, weights_only=True))
+
+        model.load_state_dict(torch.load(f"best_{args.model}.pt", map_location=device, weights_only=True))
         test_loss, test_stats = evaluate(model, test_loader, criterion, metrics, device)
         print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}%")
 

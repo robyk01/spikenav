@@ -15,17 +15,18 @@ class AI4MarsDataset(Dataset):
         if indices is not None:
             table = table.take(indices)
 
-        self.table = table
+        self.images = [r["bytes"] for r in table["image"].to_pylist()]
+        self.masks = [r["bytes"] for r in table["label_mask"].to_pylist()]
         self.img_size = img_size
 
 
     def __len__(self):
-        return len(self.table)
+        return len(self.images)
 
     def __getitem__(self, index):
         # raw png
-        img_bytes = self.table["image"][index].as_py()["bytes"]
-        mask_byes = self.table["label_mask"][index].as_py()["bytes"]
+        img_bytes = self.images[index]
+        mask_byes = self.masks[index]
 
         # open and resize (smooth for photo, exact pixel for mask)
         img = Image.open(io.BytesIO(img_bytes)).convert("L").resize(
@@ -66,6 +67,11 @@ def get_dataloaders(
     val_ds = Subset(full, perm[split:])
     test_ds = AI4MarsDataset(test_paths, img_size=img_size)
 
-    return DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers), DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers), DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers)
+    pin = torch.cuda.is_available()
+    return (
+        DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=pin),
+        DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin),
+        DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin),
+    )
 
 
