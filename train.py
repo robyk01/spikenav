@@ -91,6 +91,7 @@ def main():
     parser.add_argument("--model", type=str, default="unet")
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--num_workers", type=int, default=0)
+    parser.add_argument("--save-dir", type=str, default="checkpoints")
     args = parser.parse_args()
 
     device = get_device()
@@ -112,11 +113,15 @@ def main():
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     print(f"Optimizer init: {optimizer}")
 
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=args.epochs, eta_min=1e-6
+    )
+
     metrics = SegmentationMetrics()
     print(f"Metrics init: {metrics}")
 
-    os.makedirs("checkpoints", exist_ok=True)
-    ckpt_path = f"checkpoints/best_{args.model}.pt"
+    os.makedirs(args.save_dir, exist_ok=True)
+    ckpt_path = os.path.join(args.save_dir, f"best_{args.model}.pt")
 
     if args.overfit_one_batch:
         overfit_one_batch(model, train_loader, criterion, optimizer, metrics, device, steps=args.steps)
@@ -130,10 +135,12 @@ def main():
             val_loss, val_stats = evaluate(
                 model, val_loader, criterion, metrics, device
             )
+            current_lr = optimizer.param_groups[0]["lr"]
             print(
-                f"Epoch {epoch:2d}/{args.epochs} | "
+                f"Epoch {epoch:2d}/{args.epochs} | LR {current_lr:.2e} | "
                 f"Train Loss {train_loss:.4f} | Val mIoU {val_stats['mIoU']*100:.2f}% | Hazard Miss Rate {val_stats['hazard_miss_rate']*100:.2f}"
             )
+            scheduler.step()
 
             if val_stats["mIoU"] > best_score:
                 best_score = val_stats["mIoU"]
