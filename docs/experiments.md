@@ -19,7 +19,7 @@
 | `E00` | Custom U-Net (dev) | CNN | — | 1.94 | — | — | 54.45 | 7.96 | 74.05 | 70.92 | 72.85 | 0.00 | N/A | Local M3 1-shard (824 train / 207 val), 5 ep, plain CE (`best_unet.pt`) |
 | `E00b` | Custom U-Net (dev) | CNN | — | 1.94 | — | — | 57.51 | 8.90 | 78.53 | 71.58 | 79.95 | 0.00 | N/A | Local M3 1-shard, 5 ep, `0.5 CE + 0.5 SoftDice` (`best_unet.pt`) |
 | `E01` | Custom U-Net | CNN | — | 1.94 | | | 76.50 | 3.69 | 95.72 | 88.47 | 89.55 | 32.26 | N/A | Colab Pro L4, 13 shards, best ep 12/16 (Val mIoU 75.73%), `0.5 CE + 0.5 SoftDice` (`e01_best_unet.pt`) |
-| `E02` | SegFormer-B0 | ViT | — | 3.72 | | | | | | | | | N/A | |
+| `E02` | SegFormer-B0 | ViT | — | 3.72 | | | 82.58 | 2.20 | 98.24 | 93.89 | 97.33 | 40.88 | N/A | Colab Pro, 13 shards, best ep 7/10 (Val mIoU 85.75%), ImageNet-pretrained `nvidia/mit-b0`, `0.5 CE + 0.5 SoftDice` (`checkpoints/best_segformer.pt`) |
 | `E03` | Spiking U-Net | SNN | 1 | | | | | | | | | | | |
 | `E04` | Spiking U-Net | SNN | 2 | | | | | | | | | | | |
 | `E05` | Spiking U-Net | SNN | 4 | | | | | | | | | | | |
