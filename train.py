@@ -42,12 +42,13 @@ def train_one_epoch(model, loader, criterion, optimizer, metrics, device):
     model.train()
     metrics.reset()
     total_loss = 0.0
+    use_bf16 = (device.type == "cuda") and torch.cuda.is_bf16_supported() # for L4 GPUs
 
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
 
         optimizer.zero_grad()
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=(device.type == "cuda")):
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
             logits = model(images)
             loss = criterion(logits, masks)
         loss.backward()
@@ -62,12 +63,13 @@ def evaluate(model, loader, criterion, metrics, device):
     model.eval()
     metrics.reset()
     total_loss = 0.0
+    use_bf16 = (device.type == "cuda") and torch.cuda.is_bf16_supported()
 
     with torch.no_grad():
         for images, masks in loader:
                 images, masks = images.to(device), masks.to(device)
 
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=(device.type == "cuda")):
+                with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
                     logits = model(images)
                     loss = criterion(logits, masks)
         
