@@ -91,7 +91,7 @@ def main():
     train_paths = sorted(glob.glob("data/raw/train-*.parquet"))
     test_paths = sorted(glob.glob("data/raw/test_min3-*.parquet"))
     train_loader, val_loader, test_loader = get_dataloaders(
-        train_paths, test_paths, batch_size=args.batch_size
+        train_paths, test_paths, batch_size=args.batch_size, num_workers=args.num_workers
     )
 
     if args.model == "segformer":
@@ -134,7 +134,7 @@ def main():
                 torch.save(model.state_dict(), ckpt_path)
 
 
-        model.load_state_dict(torch.load(f"best_{args.model}.pt", map_location=device, weights_only=True))
+        model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
         test_loss, test_stats = evaluate(model, test_loader, criterion, metrics, device)
         print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}%")
 
