@@ -9,14 +9,21 @@ from torch.utils.data import DataLoader, Dataset, Subset
 
 class AI4MarsDataset(Dataset):
     def __init__(self, parquet_paths, indices=None, img_size=512):
-        table = pa.concat_tables([pq.read_table(p, columns=["image", "label_mask", "has_labels"]) for p in parquet_paths])
-        table = table.filter(table["has_labels"]) # (1395, 3) -> (1031, 3)
+        self.images = []
+        self.masks = []
+        for p in parquet_paths:
+            table = pq.read_table(p, columns=["image", "label_mask", "has_labels"])
+            table = table.filter(table["has_labels"])
+
+            for img, mask in zip(table["image"], table["label_mask"]):
+                self.images.append(img.as_py()["bytes"])
+                self.masks.append(mask.as_py()["bytes"])
+            del table
 
         if indices is not None:
-            table = table.take(indices)
+            self.images = [self.images[i] for i in indices]
+            self.masks = [self.masks[i] for i in indices]
 
-        self.images = [r["bytes"] for r in table["image"].to_pylist()]
-        self.masks = [r["bytes"] for r in table["label_mask"].to_pylist()]
         self.img_size = img_size
 
 
