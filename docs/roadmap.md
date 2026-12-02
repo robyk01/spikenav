@@ -32,8 +32,8 @@
 - [x] **Run (Colab Pro):** Full AI4Mars training for custom U-Net + SegFormer-B0; log per-class IoU and confusion matrices in `EXPERIMENTS.md`.
 
 ### Phase 3: SNN Core & Spiking U-Net (Days 8–12 | Dec 1–5)
-- [ ] **Learn:** Leaky Integrate-and-Fire (LIF) neuron ($V[t], \beta, V_{\text{th}}$), why step functions break backprop, surrogate gradients (BPTT), direct vs. rate encoding.
-- [ ] **Read (selective):** 1 Spiking Semantic Segmentation paper (for SOPs & energy model equations).
+- [x] **Learn:** Leaky Integrate-and-Fire (LIF) neuron ($V[t], \beta, V_{\text{th}}$), why step functions break backprop, surrogate gradients (BPTT), direct vs. rate encoding.
+- [x] **Read (selective):** 1 Spiking Semantic Segmentation paper (for SOPs & energy model equations).
 - [ ] **Build (yourself):**
   1. Standalone 20-line LIF + surrogate-gradient toy test locally on M3.
   2. Spiking U-Net (`snnTorch` or `SpikingJelly`) matching your CNN U-Net topology as closely as possible for fair comparison.
