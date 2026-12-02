@@ -4,11 +4,11 @@ import torch
 import torch.nn as nn
 import os
 
-from dataset import get_dataloaders
-from metrics import SegmentationMetrics
-from unet import UNet
-from segformer import SegFormerB0
-from loss import CombinedLoss
+from utils.dataset import get_dataloaders
+from utils.metrics import SegmentationMetrics
+from models.unet import UNet
+from models.segformer import SegFormerB0
+from utils.loss import CombinedLoss
 
 def get_device():
     if torch.cuda.is_available():

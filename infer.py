@@ -3,9 +3,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 import torch
 
-from dataset import get_dataloaders
+from utils.dataset import get_dataloaders
 from train import get_device
-from unet import UNet
+from models.unet import UNet
 
 PALETTE = {
     0: [160, 110, 70],   # Soil (brown)
