@@ -34,14 +34,14 @@
 ### Phase 3: SNN Core & Spiking U-Net (Days 8–12 | Dec 1–5)
 - [x] **Learn:** Leaky Integrate-and-Fire (LIF) neuron ($V[t], \beta, V_{\text{th}}$), why step functions break backprop, surrogate gradients (BPTT), direct vs. rate encoding.
 - [x] **Read (selective):** 1 Spiking Semantic Segmentation paper (for SOPs & energy model equations).
-- [ ] **Build (yourself):**
+- [x] **Build (yourself):**
   1. Standalone 20-line LIF + surrogate-gradient toy test locally on M3.
   2. Spiking U-Net (`snnTorch` or `SpikingJelly`) matching your CNN U-Net topology as closely as possible for fair comparison.
-- [ ] **Run (Colab Pro):** Timestep sweep $T \in \{1, 2, 4, 8\}$; measure average spike firing rate per layer.
+- [x] **Run (Colab Pro):** Timestep sweep $T \in \{1, 2, 4, 8\}$; measure average spike firing rate per layer.
 
 ### Phase 4: Ablations & Energy Analysis (Days 13–16 | Dec 6–9)
-- [ ] **Compute:** Parameter count, MACs/FLOPs (CNN/ViT) vs. **SOPs** (SNN), and theoretical energy ($E_{\text{MAC}}$ vs. $E_{\text{AC}}$) at each $T$.
-- [ ] **Analyze:** Run `infer.py` across all models (`U-Net`, `SegFormer-B0`, `Spiking U-Net`) for side-by-side failure-mode visual overlays (Input / Ground Truth / U-Net / SegFormer / Spiking U-Net) + **X-Ray Feature/Spike Visualizer** (`V[t]` vs. `S[t]` sparsity, `T=1/4/8` bit-precision grayscale progression, multi-step prediction sharpening, and SegFormer `F1–F4` stage maps).
+- [x] **Compute:** Parameter count, MACs/FLOPs (CNN/ViT) vs. **SOPs** (SNN), and theoretical energy ($E_{\text{MAC}}$ vs. $E_{\text{AC}}$) at each $T$.
+- [x] **Analyze:** Run `infer.py` across all models (`U-Net`, `SegFormer-B0`, `Spiking U-Net`) for side-by-side failure-mode visual overlays (Input / Ground Truth / U-Net / SegFormer / Spiking U-Net) + **X-Ray Feature/Spike Visualizer** (`V[t]` vs. `S[t]` sparsity, `T=1/4/8` bit-precision grayscale progression, multi-step prediction sharpening, and SegFormer `F1–F4` stage maps).
 - [ ] **Plot:** Accuracy (mIoU) vs. Energy/Compute **Pareto frontier**.
 
 ### Phase 5: Report & Application Polish (Days 17–18 | Dec 10–12)
