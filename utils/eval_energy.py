@@ -1,6 +1,15 @@
 import torch
 import torch.nn as nn
 
+from train import get_device
+from utils.dataset import AI4MarsDataset
+
+from models.unet import UNet
+from models.segformer import SegFormerB0
+from models.spiking_unet import SpikingUNet
+
+SEGFORMER_ATTN_MACS = 2 * 2 * (128**2 * 256 * 32 + 64**2 * 256 * 64 + 32**2 * 256 * 160 + 16**2 * 256 * 256)
+
 def measure_model(model, x, is_snn=False):
     totals = {"macs": 0.0, "sops": 0.0}
     seen = set()
@@ -11,7 +20,7 @@ def measure_model(model, x, is_snn=False):
             if isinstance(mod, nn.Conv2d):
                 _, cout, hout, wout = out.shape
                 kh, kw = mod.kernel_size
-                layers_macs = cout * hout * wout * (mod.in_channels // mod.groups) * kh * kw
+                layer_macs = cout * hout * wout * (mod.in_channels // mod.groups) * kh * kw
 
             elif isinstance(mod, nn.ConvTranspose2d):
                 _, cin, hin, win = x_in.shape
@@ -24,14 +33,15 @@ def measure_model(model, x, is_snn=False):
 
             if not is_snn:
                 totals["macs"] += layer_macs
-                if is_snn and name == "enc1.conv":
+            elif name == "enc1.conv1":
                     if name not in seen:
                         totals["macs"] += layer_macs
-                else:
-                    r_in = (x_in != 0).float().mean().item()
-                    totals["sops"] += r_in * layer_macs
+                    seen.add(name)
+            else:
+                r_in = (x_in != 0).float().mean().item()
+                totals["sops"] += r_in * layer_macs
 
-            return hook
+        return hook
 
     handles = [
         mod.register_forward_hook(make_hook(name))
@@ -47,3 +57,41 @@ def measure_model(model, x, is_snn=False):
             h.remove()
 
     return totals
+
+
+def main():
+    device = get_device()
+    test_ds = AI4MarsDataset(["data/raw/test_min3-00000-of-00001.parquet"])
+    samples = [test_ds[i][0].unsqueeze(0).to(device) for i in range(20)]
+
+    # (name, model, checkpoint path, is_snn)
+    configs = [
+        ("E01 UNet",        UNet(1, 4, 16),                      "checkpoints/e01_best_unet.pt",            False),
+        ("E02 SegFormer",   SegFormerB0(4),                      "checkpoints/best_segformer.pt",           False),
+        ("E03 SNN (T=1)",   SpikingUNet(1, 4, 16, T=1, norm="bn"), "checkpoints/snn/best_spiking-unet_T1.pt", True),
+        ("E04 SNN (T=2)",   SpikingUNet(1, 4, 16, T=2),          "checkpoints/snn/best_spiking-unet_T2.pt", True),
+        ("E05 SNN (T=4)",   SpikingUNet(1, 4, 16, T=4),          "checkpoints/snn/best_spiking-unet_T4.pt", True),
+        ("E06 SNN (T=8)",   SpikingUNet(1, 4, 16, T=8),          "checkpoints/snn/best_spiking-unet_T8.pt", True),
+    ]
+
+    for label, model, ckpt, is_snn in configs:
+        model = model.to(device)
+        model.load_state_dict(torch.load(ckpt, map_location=device, weights_only=True))
+        model.eval()
+
+        if is_snn:
+            runs = [measure_model(model, x, is_snn=True) for x in samples]
+            macs = sum(r["macs"] for r in runs) / len(runs)
+            sops = sum(r["sops"] for r in runs) / len(runs)
+        else:
+            res = measure_model(model, samples[0], is_snn=False)
+            macs = res["macs"] + (SEGFORMER_ATTN_MACS if "SegFormer" in label else 0.0)
+            sops = 0.0
+
+        gmacs, gsops = macs / 1e9, sops / 1e9
+        energy_mj = gmacs * 4.6 + gsops * 0.9
+        print(f"{label:15s} | GMACs: {gmacs:6.3f} | GSOPs: {gsops:6.3f} | Energy: {energy_mj:6.2f} mJ")
+
+if __name__ == "__main__":
+    main()
+

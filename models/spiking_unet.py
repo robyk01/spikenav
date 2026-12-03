@@ -4,14 +4,14 @@ import snntorch as snn
 from snntorch import surrogate
 
 class SpikingDoubleConv(nn.Module):
-    def __init__(self, in_ch, out_ch, beta=0.9, slope=25):
+    def __init__(self, in_ch, out_ch, beta=0.9, slope=25, norm="gn"):
         super().__init__()
         self.conv1 = nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1) 
-        self.bn1 = nn.GroupNorm(8, out_ch)
+        self.bn1 = nn.GroupNorm(8, out_ch) if norm == "gn" else nn.BatchNorm2d(out_ch)
         self.lif1 = snn.Leaky(beta=beta, spike_grad=surrogate.fast_sigmoid(slope=slope))
 
         self.conv2 = nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1) 
-        self.bn2 = nn.GroupNorm(8, out_ch)
+        self.bn2 = nn.GroupNorm(8, out_ch) if norm == "gn" else nn.BatchNorm2d(out_ch)
         self.lif2 = snn.Leaky(beta=beta, spike_grad=surrogate.fast_sigmoid(slope=slope))
 
     def init_mem(self):
@@ -25,32 +25,32 @@ class SpikingDoubleConv(nn.Module):
 
 
 class SpikingUNet(nn.Module):
-    def __init__(self, in_channels=1, num_classes=4, base=16, T=4, beta=0.9, slope=25):
+    def __init__(self, in_channels=1, num_classes=4, base=16, T=4, beta=0.9, slope=25, norm="gn"):
         super().__init__()
         self.pool = nn.MaxPool2d(2)
         self.T = T
 
         # encoder
-        self.enc1 = SpikingDoubleConv(in_channels, base, beta=beta, slope=slope) # MAC layer
-        self.enc2 = SpikingDoubleConv(base, base*2, beta=beta, slope=slope) # SOP
-        self.enc3 = SpikingDoubleConv(base*2, base*4, beta=beta, slope=slope) # SOP
-        self.enc4 = SpikingDoubleConv(base*4, base*8, beta=beta, slope=slope) # SOP
+        self.enc1 = SpikingDoubleConv(in_channels, base, beta=beta, slope=slope, norm=norm) # MAC layer
+        self.enc2 = SpikingDoubleConv(base, base*2, beta=beta, slope=slope, norm=norm) # SOP
+        self.enc3 = SpikingDoubleConv(base*2, base*4, beta=beta, slope=slope, norm=norm) # SOP
+        self.enc4 = SpikingDoubleConv(base*4, base*8, beta=beta, slope=slope, norm=norm) # SOP
 
         # bottleneck
-        self.bottleneck = SpikingDoubleConv(base*8, base*16, beta=beta, slope=slope)
+        self.bottleneck = SpikingDoubleConv(base*8, base*16, beta=beta, slope=slope, norm=norm)
 
         # decoder
         self.up4 = nn.ConvTranspose2d(base*16, base*8, kernel_size=2, stride=2)
-        self.dec4 = SpikingDoubleConv(base*16, base*8, beta=beta, slope=slope)
+        self.dec4 = SpikingDoubleConv(base*16, base*8, beta=beta, slope=slope, norm=norm)
 
         self.up3 = nn.ConvTranspose2d(base*8, base*4, kernel_size=2, stride=2)
-        self.dec3 = SpikingDoubleConv(base*8, base*4, beta=beta, slope=slope)
+        self.dec3 = SpikingDoubleConv(base*8, base*4, beta=beta, slope=slope, norm=norm)
 
         self.up2 = nn.ConvTranspose2d(base*4, base*2, kernel_size=2, stride=2)
-        self.dec2 = SpikingDoubleConv(base*4, base*2, beta=beta, slope=slope)
+        self.dec2 = SpikingDoubleConv(base*4, base*2, beta=beta, slope=slope, norm=norm)
 
         self.up1 = nn.ConvTranspose2d(base*2, base, kernel_size=2, stride=2)
-        self.dec1 = SpikingDoubleConv(base*2, base, beta=beta, slope=slope)
+        self.dec1 = SpikingDoubleConv(base*2, base, beta=beta, slope=slope, norm=norm)
 
         # head
         self.head = nn.Conv2d(base, num_classes, kernel_size=1)
