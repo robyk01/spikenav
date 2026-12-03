@@ -21,9 +21,9 @@
 | `E01` | Custom U-Net | CNN | — | 1.94 | | | 76.50 | 3.69 | 95.72 | 88.47 | 89.55 | 32.26 | N/A | Colab Pro L4, 13 shards, best ep 12/16 (Val mIoU 75.73%), `0.5 CE + 0.5 SoftDice` (`e01_best_unet.pt`) |
 | `E02` | SegFormer-B0 | ViT | — | 3.72 | | | 82.81 | 2.46 | 98.63 | 94.21 | 97.34 | 41.08 | N/A | Colab Pro L4, 13 shards, best ep 14/15 (Val mIoU 87.46%), `bs=16`, `lr=6e-5` + CosineAnnealingLR, ImageNet-pretrained `nvidia/mit-b0` (`checkpoints/best_segformer.pt`; prior `lr=1e-4` 12 ep run: 81.11% mIoU / 3.48% HM) |
 | `E03` | Spiking U-Net | SNN | 1 | 1.94 | | | 63.13 | 12.00 | 85.74 | 72.60 | 82.07 | 12.11 | 16.77% | Colab A100, 13 shards, best ep 11/12 (Val mIoU 54.75%), `bs=16`, `lr=1e-3`, `0.5 CE + 0.5 SoftDice` (`best_spiking_unet_T1.pt`) |
-| `E04` | Spiking U-Net | SNN | 2 | | | | | | | | | | | |
-| `E05` | Spiking U-Net | SNN | 4 | | | | | | | | | | | |
-| `E06` | Spiking U-Net | SNN | 8 | | | | | | | | | | | |
+| `E04` | Spiking U-Net | SNN | 2 | 1.94 | | | 67.07 | 13.39 | 90.14 | 77.08 | 82.73 | 18.33 | 20.07% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 59.63%), `bs=16`, `lr=1e-3` (`best_spiking-unet_T2.pt`; +19.69% over naive BN's 47.38%) |
+| `E05` | Spiking U-Net | SNN | 4 | 1.94 | | | 67.85 | 7.45 | 89.66 | 80.13 | 87.20 | 14.41 | 23.12% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 63.82%), `bs=16`, `lr=1e-3` (`best_spiking-unet_T4.pt`; +10.26% over naive BN's 57.59%) |
+| `E06` | Spiking U-Net | SNN | 8 | 1.94 | | | 61.50 | 20.40 | 83.61 | 82.92 | 70.23 | 9.23 | 21.32% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 57.79%), `bs=8`, `lr=1e-3` (`best_spiking-unet_T8.pt`; slower BPTT convergence under fixed 12 ep) |
 
 ---
 
