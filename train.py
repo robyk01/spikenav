@@ -3,6 +3,7 @@ import glob
 import torch
 import torch.nn as nn
 import os
+import snntorch as snn
 
 from utils.dataset import get_dataloaders
 from utils.metrics import SegmentationMetrics
@@ -70,18 +71,31 @@ def evaluate(model, loader, criterion, metrics, device):
     use_cuda = (device.type == "cuda")
     amp_dtype = torch.bfloat16 if (use_cuda and torch.cuda.is_bf16_supported()) else torch.float16
 
-    with torch.no_grad():
-        for images, masks in loader:
+    firing_rates = []
+    hooks = [
+        m.register_forward_hook(lambda mod, inp, out: firing_rates.append(out[0].detach().mean().item()))
+        for m in model.modules()
+        if isinstance(m, snn.Leaky)
+    ]
+
+    try:
+        with torch.no_grad():
+            for images, masks in loader:
                 images, masks = images.to(device), masks.to(device)
 
                 with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_cuda):
                     logits = model(images)
                     loss = criterion(logits, masks)
-        
+
                 total_loss += loss.item()
                 metrics.update(logits, masks)
-        
-    return total_loss / len(loader), metrics.compute()
+    finally:
+        for h in hooks:
+            h.remove()
+
+    stats = metrics.compute()
+    stats["avg_firing_rate"] = (sum(firing_rates) / len(firing_rates)) if firing_rates else None
+    return total_loss / len(loader), stats
 
 def main():
     parser = argparse.ArgumentParser()
@@ -125,7 +139,7 @@ def main():
     print(f"Metrics init: {metrics}")
 
     os.makedirs(args.save_dir, exist_ok=True)
-    if args.model == "spiking-unet":
+    if args.model in ("spiking_unet", "spiking-unet"):
         ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_T{args.T}.pt")
     else:
         ckpt_path = os.path.join(args.save_dir, f"best_{args.model}.pt")
@@ -143,9 +157,10 @@ def main():
                 model, val_loader, criterion, metrics, device
             )
             current_lr = optimizer.param_groups[0]["lr"]
+            fr_str = f" | Avg Firing Rate {val_stats['avg_firing_rate']*100:.2f}%" if val_stats["avg_firing_rate"] is not None else ""
             print(
                 f"Epoch {epoch:2d}/{args.epochs} | LR {current_lr:.2e} | "
-                f"Train Loss {train_loss:.4f} | Val mIoU {val_stats['mIoU']*100:.2f}% | Hazard Miss Rate {val_stats['hazard_miss_rate']*100:.2f}"
+                f"Train Loss {train_loss:.4f} | Val mIoU {val_stats['mIoU']*100:.2f}% | Hazard Miss Rate {val_stats['hazard_miss_rate']*100:.2f}{fr_str}"
             )
             scheduler.step()
 
@@ -156,7 +171,8 @@ def main():
 
         model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
         test_loss, test_stats = evaluate(model, test_loader, criterion, metrics, device)
-        print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}%")
+        fr_str = f" | Avg Firing Rate {test_stats['avg_firing_rate']*100:.2f}%" if test_stats["avg_firing_rate"] is not None else ""
+        print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}%{fr_str}")
 
 if __name__ == "__main__":
     main()
