@@ -7,11 +7,11 @@ class SpikingDoubleConv(nn.Module):
     def __init__(self, in_ch, out_ch, beta=0.9, slope=25):
         super().__init__()
         self.conv1 = nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1) 
-        self.bn1 = nn.BatchNorm2d(out_ch)
+        self.bn1 = nn.GroupNorm(8, out_ch)
         self.lif1 = snn.Leaky(beta=beta, spike_grad=surrogate.fast_sigmoid(slope=slope))
 
         self.conv2 = nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1) 
-        self.bn2 = nn.BatchNorm2d(out_ch)
+        self.bn2 = nn.GroupNorm(8, out_ch)
         self.lif2 = snn.Leaky(beta=beta, spike_grad=surrogate.fast_sigmoid(slope=slope))
 
     def init_mem(self):
