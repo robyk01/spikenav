@@ -31,4 +31,4 @@
 - [x] `DataLoader` visual check: image + color mask overlay verified (ignore pixels clearly separated).
 - [x] `U-Net` 1-batch overfit check ($\ge 95\%$ pixel accuracy on 4 images).
 - [x] `SegFormer-B0` 1-batch overfit check.
-- [ ] `Spiking U-Net` gradient flow check (verify surrogate gradients are non-zero in early encoder layers!).
+- [x] `Spiking U-Net` gradient flow check (verified non-zero `enc1.conv1` grad `5.57e-07`, `19.97%` avg firing rate, and `94.51%` 1-batch overfit acc in 100 steps on M3).

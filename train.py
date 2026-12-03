@@ -8,6 +8,7 @@ from utils.dataset import get_dataloaders
 from utils.metrics import SegmentationMetrics
 from models.unet import UNet
 from models.segformer import SegFormerB0
+from models.spiking_unet import SpikingUNet
 from utils.loss import CombinedLoss
 
 def get_device():
@@ -92,6 +93,7 @@ def main():
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--num_workers", type=int, default=0)
     parser.add_argument("--save-dir", type=str, default="checkpoints")
+    parser.add_argument("--T", type=int, default=4)
     args = parser.parse_args()
 
     device = get_device()
@@ -103,8 +105,10 @@ def main():
 
     if args.model == "segformer":
         model = SegFormerB0(num_classes=4).to(device)
-    else:
+    elif args.model == "unet":
         model = UNet(in_channels=1, num_classes=4, base=16).to(device)
+    else:
+        model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T).to(device)
     print(f"Model loaded: {model}")
 
     criterion = CombinedLoss(ce_weight=0.5, sd_weight=0.5, ignore_index=255)
@@ -121,7 +125,10 @@ def main():
     print(f"Metrics init: {metrics}")
 
     os.makedirs(args.save_dir, exist_ok=True)
-    ckpt_path = os.path.join(args.save_dir, f"best_{args.model}.pt")
+    if args.model == "spiking-unet":
+        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_T{args.T}.pt")
+    else:
+        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}.pt")
 
     if args.overfit_one_batch:
         overfit_one_batch(model, train_loader, criterion, optimizer, metrics, device, steps=args.steps)
