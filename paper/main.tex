@@ -1,0 +1,62 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{SpikeNav: Benchmark comparing CNNs, Vision Transformers, and SNNs on first-person Martian terrain segmentation}
+
+\author{\IEEEauthorblockN{Amore Roberto}
+\IEEEauthorblockA{\textit{Faculty of Computer Science, Alexandru Ioan Cuza University of Iasi} \\
+Iasi, Romania \\
+amoreroberto85@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Terrain segmentation has become a vital part of Mars autonomous navigation as we want to shift from manual control to full autonomy of rovers. By having pixel-wise semantic segmentation, we can ensure that vehicles can take better decisions in obstacle avoidance and plan better paths with respect to the safety of the mission.
+For the last years people tried to find the best accuracy (mIoU) models for terrain segmentation, but compute in space is very limited and heavily constrained by SWaP (Size, Weight, and Power). This paper presents a Pareto benchmark of three different deep learning architectures: CNNs (U-Net), Vision Transformers (SegFormerB0), and Spiking Neural Networks (Spiking U-Net), comparing them across accuracy (mIoU), safety (Hazard-Miss Rate), and energy consumption (MACs/SOPs). The SegFormer network got the highest mIoU accuracy (82.81\%) as the efficient self-attention preserves global context across layers and a 2.46\% Hazard-Miss Rate but with the cost of compute (35.77 mJ). On the other hand, SNNs dominate on the low-power budget (3.87-17.26 mJ, $T \in \{1, 2, 4\}$)  preserving an mIoU score of roughly 63.13\%-67.85\% on the NASA AI4Mars benchmark (Soil, Bedrock, Sand, Big Rock). Because our custom U-Net runs convolutions up to full 512x512 spatial resolution while SegFormer's decoder stops at 128x128, U-Net incurs the highest energy (55.51 mJ) despite fewer parameters (1.94M vs. 3.72M), achieving 76.50\% mIoU.
+\end{abstract}
+
+\begin{IEEEkeywords}
+autonomous rover navigation, Martian terrain segmentation, spiking neural networks, vision transformers, energy efficiency, AI4Mars
+\end{IEEEkeywords}
+
+\section{Introduction}
+- problem
+- 2024 - 2026 gap
+- 3 contributions
+
+\section{Dataset and Evaluation Metrics}
+- AI4Mars splits/imbalance
+- mIoU
+- hazard-miss
+- 45nm MAC/SOP energy
+
+\section{Models and Experimental Setup}
+- unet
+- segformer
+- spiking unet + groupnorm (more here)
+- ce + dice training
+
+\section*{Results and Analysis}
+- benchmark table
+- pareto plot
+- qualitative overlays
+- snn x-ray
+- t = 8 bound
+
+\section*{Limitations and Conclusion}
+- static frames vs dvs
+- theoretical energy
+- single seed
+- mission selection rule
+
+\end{document}
