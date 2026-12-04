@@ -71,7 +71,7 @@ def main():
     test_path = "data/raw/test_min3-00000-of-00001.parquet"
     test_ds = AI4MarsDataset([test_path])
 
-    # Pick the 2nd richest sample (the dramatic Big Rock + Sand + Bedrock frame!)
+    # Pick the 2nd richest sample (the dramatic Big Rock + Sand + Bedrock frame)
     indices = pick_samples(test_ds, k=4)
     sample_idx = indices[1]
     img_t, mask_t = test_ds[sample_idx]
@@ -109,9 +109,7 @@ def main():
         fontsize=13.5, fontweight="bold", color="#1E3A5F", y=0.985
     )
 
-    # ---------------------------------------------------------
     # Row 1: Sparsity — Binary Spikes S[t] across t = 1..4
-    # ---------------------------------------------------------
     axes[0, 0].imshow(gray, cmap="gray")
     axes[0, 0].set_title("Navcam Input (512×512)", fontsize=9.5, fontweight="bold", color="#1E3A5F")
     for t in range(4):
@@ -120,9 +118,7 @@ def main():
         axes[0, t + 1].imshow(s_map, cmap="inferno", vmin=0, vmax=1)
         axes[0, t + 1].set_title(f"enc1 Spike S[t={t+1}] ({r_pct:.1f}% active)", fontsize=9.2, fontweight="bold", color="#B84A27")
 
-    # ---------------------------------------------------------
     # Row 2: Membrane Potential V[t] & Bit-Precision Progression
-    # ---------------------------------------------------------
     v1 = mems4[0][0, c4].numpy()
     v4 = mems4[3][0, c4].numpy()
     vmax_v = max(np.percentile(v4, 99), 1.0)
@@ -143,9 +139,7 @@ def main():
     axes[1, 4].imshow(u_map, cmap="magma", vmin=0, vmax=np.percentile(u_map, 99))
     axes[1, 4].set_title("U-Net ReLU (32-bit float)", fontsize=9.2, fontweight="bold", color="#10B981")
 
-    # ---------------------------------------------------------
     # Row 3: Multi-Step Prediction Sharpening (t=1 -> t=1..4)
-    # ---------------------------------------------------------
     axes[2, 0].imshow(make_overlay(gray, gt))
     axes[2, 0].set_title("Ground Truth (min3)", fontsize=9.5, fontweight="bold", color="#1E3A5F")
 

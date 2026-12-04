@@ -42,7 +42,7 @@
 ### Phase 4: Ablations & Energy Analysis (Days 13–16 | Dec 6–9)
 - [x] **Compute:** Parameter count, MACs/FLOPs (CNN/ViT) vs. **SOPs** (SNN), and theoretical energy ($E_{\text{MAC}}$ vs. $E_{\text{AC}}$) at each $T$.
 - [x] **Analyze:** Run `infer.py` across all models (`U-Net`, `SegFormer-B0`, `Spiking U-Net`) for side-by-side failure-mode visual overlays (Input / Ground Truth / U-Net / SegFormer / Spiking U-Net) + **X-Ray Feature/Spike Visualizer** (`V[t]` vs. `S[t]` sparsity, `T=1/4/8` bit-precision grayscale progression, multi-step prediction sharpening, and SegFormer `F1–F4` stage maps).
-- [ ] **Plot:** Accuracy (mIoU) vs. Energy/Compute **Pareto frontier**.
+- [x] **Plot:** Accuracy (mIoU) vs. Energy/Compute **Pareto frontier** (`utils/plot_pareto.py` -> `data/preview/pareto_frontier.png`).
 
 ### Phase 5: Report & Application Polish (Days 17–18 | Dec 10–12)
 - [ ] **Write:** 4-page LaTeX technical report (`paper/main.tex` -> PDF) with Abstract, Method, Experimental Setup, Quantitative Table, Pareto Plot, and Limitations.
