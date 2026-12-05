@@ -5,8 +5,18 @@
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{algorithmic}
 \usepackage{graphicx}
+\usepackage{booktabs}
 \usepackage{textcomp}
 \usepackage{xcolor}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\raggedbottom
+\usepackage{iftex}
+\pagestyle{plain}
+\ifTUTeX
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+\fi
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \begin{document}
@@ -22,7 +32,7 @@ amoreroberto85@gmail.com}}
 
 \begin{abstract}
 Terrain segmentation has become a vital part of Mars autonomous navigation as we want to shift from manual control to full autonomy of rovers. By having pixel-wise semantic segmentation, we can ensure that vehicles can take better decisions in obstacle avoidance and plan better paths with respect to the safety of the mission.
-For the last years people tried to find the best accuracy (mIoU) models for terrain segmentation, but compute in space is very limited and heavily constrained by SWaP (Size, Weight, and Power). This paper presents a Pareto benchmark of three different deep learning architectures: CNNs (U-Net), Vision Transformers (SegFormerB0), and Spiking Neural Networks (Spiking U-Net), comparing them across accuracy (mIoU), safety (Hazard-Miss Rate), and energy consumption (MACs/SOPs). The SegFormer network got the highest mIoU accuracy (82.81\%) as the efficient self-attention preserves global context across layers and a 2.46\% Hazard-Miss Rate but with the cost of compute (35.77 mJ). On the other hand, SNNs dominate on the low-power budget (3.87-17.26 mJ, $T \in \{1, 2, 4\}$)  preserving an mIoU score of roughly 63.13\%-67.85\% on the NASA AI4Mars benchmark (Soil, Bedrock, Sand, Big Rock). Because our custom U-Net runs convolutions up to full 512x512 spatial resolution while SegFormer's decoder stops at 128x128, U-Net incurs the highest energy (55.51 mJ) despite fewer parameters (1.94M vs. 3.72M), achieving 76.50\% mIoU.
+For the last years people tried to find the best accuracy (mIoU) models for terrain segmentation, but compute in space is very limited and heavily constrained by SWaP (Size, Weight, and Power). This paper presents a Pareto benchmark of three different deep learning architectures: CNNs (U-Net), Vision Transformers (SegFormer-B0), and Spiking Neural Networks (Spiking U-Net), comparing them across accuracy (mIoU), safety (Hazard-Miss Rate), and energy consumption (MACs/SOPs). The SegFormer network got the highest mIoU accuracy (82.81\%) as the efficient self-attention preserves global context across layers and a 2.46\% Hazard-Miss Rate but with the cost of compute (35.77 mJ). On the other hand, SNNs dominate the sub-30~mJ regime (12.81--25.99~mJ at $T \in \{1, 2\}$), preserving 63.13\%--67.07\% mIoU on the NASA AI4Mars benchmark (Soil, Bedrock, Sand, Big Rock), while $T=4$ reaches 67.85\% mIoU (7.45\% Hazard-Miss) at 53.02~mJ due to un-spiked transposed convolutions. Because our custom U-Net runs convolutions up to full $512\times 512$ spatial resolution while SegFormer's decoder stops at $128\times 128$, U-Net incurs 55.51~mJ despite fewer parameters (1.94M vs. 3.72M), achieving 76.50\% mIoU (3.69\% Hazard-Miss).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -30,33 +40,191 @@ autonomous rover navigation, Martian terrain segmentation, spiking neural networ
 \end{IEEEkeywords}
 
 \section{Introduction}
-- problem
-- 2024 - 2026 gap
-- 3 contributions
+Communication delay makes teleoperation harder and harder, especially on Mars where the signal reaches after 4--24 minutes depending on its position. Besides that, pure stereo can't tell the difference between Sand and firm Bedrock, a failure mode that permanently immobilized NASA's Spirit rover in 2009. Terrain segmentation adds an autonomy layer which prevents a permanent entrapment.
+
+Recent Mars segmentation papers (AI4Mars\cite{ai4mars}, Light4Mars\cite{light4mars}, MarsSeg\cite{marsseg}, SegMarsViT\cite{segmarsvit}, iSpaRo 2025\cite{isparo}) evaluate models on pixel accuracy and mIoU (plus params/FLOPs). Those metrics treat confusing Soil vs. Bedrock (both safe) the same as predicting Sand/Big Rock as Soil/Bedrock (Hazard-Miss), which can trap or damage a rover. SNN segmentation papers almost exclusively test on Earth datasets (Cityscapes, VOC, DSEC), while Mars terrain papers almost exclusively test on conventional ANNs (CNNs and ViTs). Testing whether an SNN can actually hold acceptable accuracy and navigation safety on real Martian imagery under tight Size, Weight, and Power (SWaP) limits has been minimal. Our main contributions are threefold:
+\begin{itemize}
+    \item Cross-paradigm benchmark on NASA AI4Mars comparing a custom U-Net, ImageNet-pretrained SegFormer-B0, and a topology-matched Spiking U-Net ($T \in \{1, 2, 4, 8\}$).
+    \item Joint evaluation of accuracy (mIoU), navigation safety (Hazard-Miss Rate), and 45nm MAC/SOP energy (mJ).
+    \item Empirical characterization of the accuracy-safety-energy Pareto frontier: SegFormer-B0 dominates U-Net in both mIoU (82.81\% vs. 76.50\%) and energy (35.77 vs. 55.51~mJ), whereas Spiking U-Net defines the sub-30~mJ Pareto frontier at $T \in \{1, 2\}$ (12.81--25.99~mJ, $2.1\times$--$4.3\times$ lower than U-Net) before un-spiked decoder upsampling and fixed 12-epoch convergence degrade efficiency and accuracy at $T \in \{4, 8\}$ (53.02--104.41~mJ).
+\end{itemize}
+
 
 \section{Dataset and Evaluation Metrics}
-- AI4Mars splits/imbalance
-- mIoU
-- hazard-miss
-- 45nm MAC/SOP energy
+For this experiment we will use NASA AI4Mars dataset containing images taken from the NavCam of Curiosity, Opportunity and Spirit rovers. The dataset is fragmented in 13 shards, with an input resolution of grayscale $1024 \times 1024$, which is later resized to $512 \times 512$. Training masks were crowdsourced via Zooniverse consensus, while test images were validated by NASA JPL rover planners/scientists. The train/val split is a fixed 80/20 on labeled train rows and the classes with indices are: 0 - Soil (safe), 1 - Bedrock (safe), 2 - Sand (Hazard), 3 - Big Rock (Hazard), 255 - Unlabeled. Index 255 marks unlabeled or distant (>30~m) terrain, which we mask out from both loss backpropagation and metric evaluation. As shown in Table~\ref{tab:class_dist}, the dataset is heavily imbalanced, making minority classes harder to learn. Because of that, we use Mean Intersection over Union (mIoU) which averages the Intersection over Union of each class, giving every class a fair vote.
+$$
+\text{mIoU} = \frac{1}{4}(\text{IoU}_{\text{Soil}} + \text{IoU}_{\text{Bedrock}} + \text{IoU}_{\text{Sand}} + \text{IoU}_{\text{Big Rock}})
+$$
+$$
+\text{IoU} = \frac{\text{Area of Overlap}}{\text{Area of Union}} = \frac{\text{TP}}{\text{TP} + \text{FP} + \text{FN}}
+$$
+
+\begin{table}[t]
+    \centering
+    \caption{AI4Mars Valid-Pixel Class Distribution}
+    \label{tab:class_dist}
+    \begin{tabular}{|l|c|r|}
+        \hline
+        \textbf{Class} & \textbf{Train \%} & \textbf{Test \%} \\
+        \hline
+        Soil & 34.5 & 51.3 \\
+        Bedrock & 50.9 & 22.4 \\
+        Sand & 13.7 & 26.2 \\
+        Big Rock & 0.94 & 0.06 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+But even with tracking mIoU, the models treat false positives (e.g. predicting Big Rock instead of Bedrock) same as false negatives (e.g. predicting Sand as Soil) which might lead to a fatal event. A false positive would just take a longer detour on the optimal path but a false negative will make the rover go straight into hazard. Hazard-Miss Rate counts the fraction of ground-truth hazard pixels that are misclassified as safe, where $\text{TP}$ is a true hazard pixel predicted as Sand or Big Rock and $\text{FN}$ is a true hazard pixel predicted as Soil or Bedrock:
+
+$$
+\text{Hazard-Miss Rate} = \frac{N_{\text{missed}}}{N_{\text{hazards}}} = \frac{\text{FN}_{\text{haz}}}{\text{TP}_{\text{haz}} + \text{FN}_{\text{haz}}}
+$$
+
+Upcoming architectures rely solely on GPU compute but in space we need to take into account hard constraints and limitations because of the limited power, radiation, and overheating. This benchmark evaluates models on their energy mark and number of operations made. Conventional ANNs (CNNs and Vision Transformers) rely on dense floating-point Multiply-Accumulate (MAC) operations, since each layer computes dot products between continuous activations and learned weights. In contrast, SNNs transmit sparse binary spikes $S \in \{0, 1\}$, skipping zero inputs and replacing multiplications with weight additions called Accumulate (AC) operations, also referred to as Synaptic Operations (SOPs). With direct static-image encoding, the first encoder layer executes dense MACs, while layers receiving binary spike tensors execute SOPs (in our decoder, transposed convolutions output continuous floats to the subsequent decoder convolution, requiring mixed MAC/SOP accounting). We calculate the energy signature using the standard theoretical benchmark used to compare the computational energy efficiency of ANNs against SNNs (presented in Mark Horowitz's seminal 2014 ISSCC study ``Computing's Energy Problem''~\cite{horowitz2014}):
+
+$$
+E_{\text{MAC}} = 4.6\text{ pJ}, \quad E_{\text{AC}} = 0.9\text{ pJ}
+$$
+
+When a spike ($1$) arrives, the hardware simply adds the synaptic weight to the neuron's membrane potential, saving the 3.7~pJ multiplication cost per operation.
+
+To estimate theoretical energy across a network without fabricating physical silicon, we multiply operation counts by these two constants:
+
+$$
+E_{\text{ANN}} = \sum_{l=1}^{L} \text{MACs}_l \times E_{\text{MAC}}
+$$
+
+$$
+\text{SOPs}_l = \text{FR}_l \times T \times \text{MACs}_l
+$$
+where $\text{FR}_l$ is the average input non-zero spike density entering layer $l$ and $T$ is the number of timesteps.
+
+$$
+E_{\text{SNN}} = \sum_{\text{MAC ops}} \text{MACs} \times E_{\text{MAC}} + \sum_{\text{SOP ops}} \text{SOPs} \times E_{\text{AC}}
+$$
+
+
 
 \section{Models and Experimental Setup}
-- unet
-- segformer
-- spiking unet + groupnorm (more here)
-- ce + dice training
+\subsection{Custom U-Net}
+To establish an apples-to-apples CNN baseline for our spiking model, we implement a 4-stage U-Net~\cite{unet} from scratch with base width 16, doubling channels down to a $32\times 32$ bottleneck ($16 \rightarrow 32 \rightarrow 64 \rightarrow 128 \rightarrow 256$). Each encoder, bottleneck, and decoder stage uses a \texttt{DoubleConv} block of two $3 \times 3$ convolutions (providing a $5 \times 5$ effective receptive field) with \texttt{BatchNorm2d} to stabilize activation distributions and \texttt{ReLU}. Downsampling uses $2\times 2$ \texttt{MaxPool2d}, and the decoder upsamples via learnable $2\times 2$ \texttt{ConvTranspose2d} layers. Because max pooling discards fine spatial coordinates, skip connections concatenate pre-pool encoder features onto the upsampled decoder maps before a final $1\times 1$ convolution produces 4 raw logits at $512\times 512$. This yields a compact 1.94M-parameter model, though operating at full $512\times 512$ resolution requires 12.07~GMACs per frame (55.51~mJ).
 
-\section*{Results and Analysis}
-- benchmark table
-- pareto plot
-- qualitative overlays
-- snn x-ray
-- t = 8 bound
+\subsection{SegFormer-B0}
+As a lightweight Vision Transformer baseline, we adapt the ImageNet-pretrained \texttt{nvidia/mit-b0}~\cite{segformer} (3.72M parameters). Because the pretrained patch embedding expects 3 RGB channels, we repeat each $(B, 1, 512, 512)$ grayscale NavCam image across 3 channels and apply ImageNet mean/standard-deviation normalization.
 
-\section*{Limitations and Conclusion}
-- static frames vs dvs
-- theoretical energy
-- single seed
-- mission selection rule
+The hierarchical encoder extracts four multi-scale feature maps ($128^2$, $64^2$, $32^2$, and $16^2$ with channel widths $\{32, 64, 160, 256\}$) using overlapping patch merging, \textbf{Efficient Self-Attention} (spatially reducing $K$ and $V$ sequences to capture global terrain context at lower cost), and \textbf{Mix-FFN} ($3\times 3$ depthwise convolutions that encode spatial locality without fixed positional embeddings). The All-MLP decoder projects all four stages to 256 channels, upsamples them to $128 \times 128$, concatenates ($1024$ channels), fuses via $1 \times 1$ projection to 256 channels, and predicts 4 class logits before $4\times$ bilinear interpolation restores $512 \times 512$. Stopping the decoder at $128 \times 128$ rather than $512 \times 512$ keeps compute at 7.78~GMACs (35.77~mJ), requiring less energy than our 1.94M-parameter U-Net while preserving global scene context.
 
+\begin{table*}[t]
+\centering
+\caption{Quantitative Comparison Across Model Families on AI4Mars (\texttt{test\_min3})}
+\label{tab:model_comparison}
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}} l c c c c c c c c c c c @{}}
+\toprule
+\textbf{Model} & \textbf{Params (M)} & \textbf{MAC (G)} & \textbf{SOP (G)} & \textbf{Energy (mJ)} & \textbf{Soil} & \textbf{Bedrock} & \textbf{Sand} & \textbf{Big Rock} & \textbf{mIoU (\%)} & \textbf{HM (\%)} & \textbf{FR (\%)} \\
+\midrule
+Custom U-Net (CNN)    & 1.94 & 12.07 & ---   & 55.51          & 95.72          & 88.47          & 89.55          & 32.26          & 76.50          & 3.69          & ---   \\
+SegFormer-B0 (ViT)    & 3.72 & 7.78  & ---   & 35.77          & \textbf{98.63} & \textbf{94.21} & \textbf{97.34} & \textbf{41.08} & \textbf{82.81} & \textbf{2.46} & ---   \\
+\midrule
+Spiking U-Net ($T=1$) & 1.94 & 2.45  & 1.69  & \textbf{12.81} & 85.74          & 72.60          & 82.07          & 12.11          & 63.13          & 12.00         & 16.77 \\
+Spiking U-Net ($T=2$) & 1.94 & 4.87  & 3.99  & 25.99          & 90.14          & 77.08          & 82.73          & 18.33          & 67.07          & 13.39         & 20.07 \\
+Spiking U-Net ($T=4$) & 1.94 & 9.70  & 9.32  & 53.02          & 89.66          & 80.13          & 87.20          & 14.41          & 67.85          & 7.45          & 23.12 \\
+Spiking U-Net ($T=8$) & 1.94 & 19.37 & 17.04 & 104.41         & 83.61          & 82.92          & 70.23          & 9.23           & 61.50          & 20.40         & 21.32 \\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/pareto_frontier.png}
+    \caption{Accuracy (mIoU) and safety (Hazard-Miss Rate) vs. 45nm estimated energy across CNN, ViT, and SNN models on AI4Mars.}
+    \label{fig:pareto}
+\end{figure*}
+
+\subsection{Spiking U-Net}
+To isolate the effect of spiking computation, our Spiking U-Net mirrors the exact $16 \rightarrow 32 \rightarrow 64 \rightarrow 128 \rightarrow 256$ topology of the custom U-Net (1.94M parameters), replacing every \texttt{ReLU} activation with a Leaky Integrate-and-Fire (LIF) neuron~\cite{snntorch} unrolled over $T \in \{1, 2, 4, 8\}$ timesteps. At each layer and timestep $t$, membrane potential $V[t]$ integrates leaky prior state and incoming synaptic current $I[t]$ with soft reset:
+\begin{align}
+V[t] &= \beta V[t-1] + I[t] - S[t-1] V_{\text{th}}, \\
+S[t] &= \Theta(V[t] - V_{\text{th}}),
+\end{align}
+where $\beta = 0.9$, $V_{\text{th}} = 1.0$, and $\Theta(\cdot)$ is the Heaviside step function producing binary spikes $S[t] \in \{0, 1\}$. Because $\Theta$ has zero derivative almost everywhere, we train via Backpropagation Through Time (BPTT) with shared weights across timesteps using a \texttt{fast\_sigmoid} surrogate gradient ($\text{slope}=25$).
+
+Under direct static-image encoding, the static grayscale input $x$ is constant across timesteps, so the first encoder convolution (\texttt{enc1.conv1}) requires only a single dense pass per image (0.04~GMAC), while encoder layers, transposed convolutions (\texttt{up4}--\texttt{up1}), and \texttt{head} receive binary spikes from the preceding LIF layer and execute SOPs. Because \texttt{up4}--\texttt{up1} output continuous floats without a trailing LIF layer, the upsampled half of each decoder \texttt{conv1} input executes MACs while the binary skip half executes SOPs. Membrane potentials reset per batch, and the final $1 \times 1$ classification head averages non-spiking logits across all $T$ steps: $\hat{Y} = \frac{1}{T}\sum_{t=1}^{T}\text{head}(d_1[t])$. Crucially, for multi-step training ($T \ge 2$), we replace \texttt{BatchNorm2d} (retained at $T=1$) with \texttt{GroupNorm(8)} inside every \texttt{SpikingDoubleConv} block so normalization operates per sample rather than relying on batch-wide running statistics across evolving temporal spike distributions.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figures/infer_models.png}
+    \caption{Inference masks of CNN, ViT, and SNN models on AI4Mars.}
+    \label{fig:infer_models}
+\end{figure*}
+
+\subsection{Training Protocol}
+Because \texttt{Big Rock} covers only 0.94\% of valid training pixels, plain Cross-Entropy collapses rare-class recall (\texttt{0.00\%} IoU on 1-shard dev runs). All models therefore optimize an unweighted hybrid loss $\mathcal{L} = 0.5\,\mathcal{L}_{\text{CE}} + 0.5\,\mathcal{L}_{\text{SoftDice}}$, masking out \texttt{ignore\_index}=255 prior to one-hot encoding and per-class Dice averaging. Models are trained with \texttt{AdamW} and cosine annealing down to $10^{-6}$ in \texttt{bfloat16} mixed precision on Colab L4/A100 GPUs, selecting checkpoints by peak validation mIoU. Custom U-Net (16 epochs) and Spiking U-Net (12 epochs) use $\text{lr}=10^{-3}$ with batch size 16 (reduced to 8 at $T=8$ due to BPTT activation memory), whereas pretrained SegFormer-B0 trains for 15 epochs at $\text{lr}=6\times 10^{-5}$.
+
+\section{Results and Analysis}
+Table~\ref{tab:model_comparison} summarizes the test results. SegFormer-B0 easily wins in both accuracy and energy over the custom U-Net but Spiking U-Net at $T \in \{1, 2\}$ dominates on the low-power budget while preserving good mIoU.
+
+Figure~\ref{fig:pareto} shows the Pareto frontier benchmark between all the models. Panel A presents segmentation accuracy (mIoU) vs. Energy (mJ) where higher on the Y-axis is better (higher accuracy) and lower on the X-axis is better (lower energy consumption). Panel B presents rover Hazard-Miss Rate vs. Energy where lower is better on both axes (low miss rate and low energy consumption). The non-dominated Pareto models are Spiking U-Net $T=1$, $T=2$, and SegFormer-B0 in Panel A; $T=1$ and SegFormer-B0 in Panel B, while the others are Pareto-dominated.
+
+Figure~\ref{fig:infer_models} shows the result of each model on the AI4Mars samples. All models capture broad Soil and Sand regions, whereas SegFormer-B0 produces the sharpest Bedrock and Big Rock boundaries and Spiking U-Net ($T=4$) shows noisier pixel predictions and weaker small-boulder recall.
+
+Figure~\ref{fig:snn_xray} inspects the internal dynamics of Spiking U-Net ($T=4$) on a Big Rock hazard frame. Row 1 shows sparse binary edge spikes in $S[t]$ in \texttt{enc1} across $t=1\text{--}4$.
+Row 2 contrasts the charging membrane potential from $V[t=1]$ to $V[t=4]$ and compares activation precision across 1-bit $T=1$ (2 levels), 5-level rate-averaged $T=4$, and 32-bit floating-point U-Net ReLU maps.
+Row 3 illustrates how cumulative mean-logit averaging ($\frac{1}{t}\sum_{k=1}^{t}\text{head}(d_1[k])$) progressively sharpens terrain boundaries from $t=1$ to $t=1\text{--}4$.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/snn_xray.png}
+    \caption{Internal dynamics of Spiking U-Net ($T=4$) on an AI4Mars Big Rock frame: (Row~1) Navcam input and sparse binary \texttt{enc1} spikes $S[t]$ across $t=1\text{--}4$; (Row~2) membrane potential charging from $V[t=1]$ to $V[t=4]$, followed by activation precision across 1-bit $T=1$, 5-level rate-averaged $T=4$, and 32-bit float U-Net ReLU; (Row~3) ground truth and cumulative mean-logit predictions sharpening from $t=1$ to $t=1\text{--}4$.}
+    \label{fig:snn_xray}
+\end{figure*}
+
+Empirically, replacing \texttt{BatchNorm2d} with \texttt{GroupNorm(8)} boosted Spiking U-Net by $+19.69\%$ at $T=2$ ($47.38\% \rightarrow 67.07\%$) and $+10.26\%$ at $T=4$ ($57.59\% \rightarrow 67.85\%$), because \texttt{BatchNorm2d} overwrites batch-wide running statistics across timesteps with different spike densities, whereas \texttt{GroupNorm(8)} normalizes per sample and per timestep across 8 channel groups.
+
+Efficiency and accuracy degrade at $T \in \{4, 8\}$ because continuous \texttt{ConvTranspose2d} MACs scale linearly with $T$ (9.70 and 19.37~GMAC), pushing energy past SegFormer-B0 (53.02 and 104.41~mJ), while $T=8$ (batch size 8) peaks at epoch 12/12 with 61.50\% mIoU (20.40\% HM) due to slower BPTT convergence under the fixed 12-epoch budget.
+
+\section{Limitations and Conclusion}
+\subsection{Limitations}
+First, evaluating SNNs on static NavCam frames requires repeating the same image across $T$ timesteps to accumulate membrane potential rather than exploiting native temporal motion cues as in Dynamic Vision Sensor (DVS) event streams. Consequently, the first encoder layer still processes a dense frame via MACs, and static repetition offers limited temporal diversity, helping explain why BPTT optimization plateaus or degrades by $T=8$. Pairing Spiking U-Net with native DVS streams would provide genuine input sparsity and lower firing rates.
+
+Second, our 45nm energy model estimates convolutional and linear MAC/SOP compute (averaged over 20 \texttt{test\_min3} samples in FP32) while omitting \texttt{GroupNorm(8)}, LIF membrane updates, and SRAM memory access for $T$-step state tensors. In addition, retaining \texttt{BatchNorm2d} at $T=1$ while using \texttt{GroupNorm(8)} for $T \ge 2$ introduces a normalization asymmetry across $T$. Finally, due to compute constraints, each configuration reflects a single training run rather than multi-seed averages (and uses a random 80/20 split rather than grouping by rover drive). While the large margins across model families ($>6\%$ between ViT and CNN, and $>8\%$ between CNN and SNN) exceed typical initialization variance, smaller intra-family differences such as the $0.78\%$ mIoU gain from $T=2$ to $T=4$ (or $T=8$ with batch size 8) warrant multi-seed validation. All best validation checkpoints are preserved for exact evaluation reproducibility.
+
+\subsection{Conclusion and Future Work}
+SpikeNav establishes an accuracy-safety-energy benchmark for first-person Martian terrain segmentation on NASA AI4Mars. For missions with sufficient compute budget, \textbf{SegFormer-B0} is the clear choice, dominating U-Net in accuracy (82.81\% vs. 76.50\% mIoU), safety (2.46\% vs. 3.69\% Hazard-Miss), and energy (35.77 vs. 55.51~mJ). Under strict sub-30~mJ SWaP budgets, \textbf{Spiking U-Net} at $T \in \{1, 2\}$ (12.81--25.99~mJ) occupies the ultra-low-power Pareto frontier while maintaining 63.13\%--67.07\% mIoU.
+
+In future work (\textit{SpikeNav v2}), we plan to: (1) add LIF layers after transposed convolutions to eliminate remaining decoder MAC overhead, (2) introduce depthwise separable spiking blocks to reduce parameters and SOPs while preserving multi-scale receptive fields, and (3) distill our trained SegFormer-B0 as a frozen teacher into the spiking student to transfer global context and rare \texttt{Big Rock} sensitivity without adding inference cost, evaluated across multiple random seeds.
+
+\IEEEtriggeratref{3}
+\begin{thebibliography}{9}
+\bibitem{ai4mars}
+R.~M. Swan, D.~Atha, H.~A. Leopold, M.~Gildner, S.~Oij, C.~Chiu, and M.~Ono, ``AI4MARS: A dataset for terrain-aware autonomous driving on Mars,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2021, pp. 1982--1991.
+
+\bibitem{light4mars}
+Y.~Xiong, X.~Xiao, M.~Yao, H.~Cui, and Y.~Fu, ``Light4Mars: A lightweight transformer model for semantic segmentation on unstructured environment like Mars,'' \emph{ISPRS J. Photogramm. Remote Sens.}, 2024.
+
+\bibitem{marsseg}
+J.~Li, K.~Chen, G.~Tian, L.~Li, and Z.~Shi, ``MarsSeg: Mars surface semantic segmentation with multi-level extractor and connector,'' \emph{IEEE Trans. Geosci. Remote Sens.}, 2024.
+
+\bibitem{segmarsvit}
+Y.-Q. Dai, T.~Zheng, C.~Xue, and L.~Zhou, ``SegMarsViT: Lightweight vision transformer for Martian terrain segmentation,'' \emph{Remote Sens.}, 2022.
+
+\bibitem{isparo}
+F.~Mohammad, Y.~Li, and Y.~Gao, ``Transformers vs CNNs: Enhancing semantic segmentation for Martian terrain classification,'' in \emph{Proc. Int. Conf. Space Robotics (iSpaRo)}, 2025.
+
+\bibitem{horowitz2014}
+M.~Horowitz, ``1.1 Computing's energy problem (and what we can do about it),'' in \emph{Proc. IEEE Int. Solid-State Circuits Conf. (ISSCC)}, 2014, pp. 10--14.
+
+\bibitem{unet}
+O.~Ronneberger, P.~Fischer, and T.~Brox, ``U-Net: Convolutional networks for biomedical image segmentation,'' in \emph{Proc. Int. Conf. Med. Image Comput. Comput.-Assist. Interv. (MICCAI)}, 2015, pp. 234--241.
+
+\bibitem{segformer}
+E.~Xie, W.~Wang, Z.~Yu, A.~Anandkumar, J.~M. Alvarez, and P.~Luo, ``SegFormer: Simple and efficient design for semantic segmentation with transformers,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2021.
+
+\bibitem{snntorch}
+J.~K. Eshraghian, M.~Ward, E.~O. Neftci, X.~Wang, G.~Lenz, G.~Dwivedi, M.~Bennamoun, D.~S. Jeong, and W.~D. Lu, ``Training spiking neural networks using lessons from deep learning,'' \emph{Proc. IEEE}, 2023.
+
+\end{thebibliography}
 \end{document}

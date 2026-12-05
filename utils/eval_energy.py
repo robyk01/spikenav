@@ -34,9 +34,16 @@ def measure_model(model, x, is_snn=False):
             if not is_snn:
                 totals["macs"] += layer_macs
             elif name == "enc1.conv1":
-                    if name not in seen:
-                        totals["macs"] += layer_macs
-                    seen.add(name)
+                if name not in seen:
+                    totals["macs"] += layer_macs
+                seen.add(name)
+            elif name.startswith("dec") and name.endswith(".conv1"):
+                # First half of channels come from ConvTranspose2d (continuous floats -> MACs);
+                # second half come from encoder skip connection (binary spikes -> SOPs).
+                half = x_in.shape[1] // 2
+                r_skip = (x_in[:, half:] != 0).float().mean().item()
+                totals["macs"] += 0.5 * layer_macs
+                totals["sops"] += 0.5 * r_skip * layer_macs
             else:
                 r_in = (x_in != 0).float().mean().item()
                 totals["sops"] += r_in * layer_macs
