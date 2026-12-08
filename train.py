@@ -1,5 +1,6 @@
 import argparse
 import glob
+import sys
 import torch
 import torch.nn as nn
 import os
@@ -98,6 +99,8 @@ def evaluate(model, loader, criterion, metrics, device):
     return total_loss / len(loader), stats
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--overfit-one-batch", action="store_true")
     parser.add_argument("--batch-size", type=int, default=4)
