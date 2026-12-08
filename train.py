@@ -101,6 +101,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--overfit-one-batch", action="store_true")
     parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--img-size", type=int, default=512)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--model", type=str, default="unet")
@@ -108,13 +109,14 @@ def main():
     parser.add_argument("--num_workers", type=int, default=0)
     parser.add_argument("--save-dir", type=str, default="checkpoints")
     parser.add_argument("--T", type=int, default=4)
+    parser.add_argument("--norm", type=str, default="gn")
     args = parser.parse_args()
 
     device = get_device()
     train_paths = sorted(glob.glob("data/raw/train-*.parquet"))
     test_paths = sorted(glob.glob("data/raw/test_min3-*.parquet"))
     train_loader, val_loader, test_loader = get_dataloaders(
-        train_paths, test_paths, batch_size=args.batch_size, num_workers=args.num_workers
+        train_paths, test_paths, batch_size=args.batch_size, img_size=args.img_size, num_workers=args.num_workers
     )
 
     if args.model == "segformer":
@@ -122,7 +124,7 @@ def main():
     elif args.model == "unet":
         model = UNet(in_channels=1, num_classes=4, base=16).to(device)
     else:
-        model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T).to(device)
+        model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm=args.norm).to(device)
     print(f"Model loaded: {model}")
 
     criterion = CombinedLoss(ce_weight=0.5, sd_weight=0.5, ignore_index=255)
@@ -140,9 +142,9 @@ def main():
 
     os.makedirs(args.save_dir, exist_ok=True)
     if args.model in ("spiking_unet", "spiking-unet"):
-        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_T{args.T}.pt")
+        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}_T{args.T}_{args.norm}.pt")
     else:
-        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}.pt")
+        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}.pt")
 
     if args.overfit_one_batch:
         overfit_one_batch(model, train_loader, criterion, optimizer, metrics, device, steps=args.steps)

@@ -33,7 +33,7 @@
 
 ## Next Up: Experiments & Ablations
 
-- [ ] **Consistent `T=1` Normalization Ablation:** Log and compare `Spiking U-Net (T=1)` trained with `GroupNorm(8)` alongside `BatchNorm2d` to eliminate normalization asymmetry across `T in {1, 2, 4, 8}`.
+- [x] **Consistent `T=1` Normalization Ablation:** Log and compare `Spiking U-Net (T=1)` trained with `GroupNorm(8)` alongside `BatchNorm2d` to eliminate normalization asymmetry across `T in {1, 2, 4, 8}`.
 - [ ] **Resolution Fairness Check (`256x256`):** Train `U-Net` and `Spiking U-Net (T=4)` (and optionally `SegFormer-B0`) at `256x256` input resolution to quantify the ~4x `MAC/SOP` energy reduction vs. `Big Rock` minority-class recall trade-off.
 - [ ] **All-SOP Spiking Decoder & `Spiking ResEncU-Net`:** Eliminate continuous float outputs from `ConvTranspose2d` (via `ConvTranspose2d + LIF` or `Upsample + spiking conv`) and implement a residual-encoder lightweight-decoder SNN (`ResEncU-Net`) so `T=4` reaches sub-20 mJ energy below `SegFormer-B0`.
 - [ ] **Compact SOTA Segmentation Baseline & Distillation:** Survey and benchmark a recent compact 2D multiclass segmentation CNN/hybrid on the exact `AI4Mars` split, and evaluate knowledge distillation from the trained teacher into the spiking model.
