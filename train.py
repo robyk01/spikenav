@@ -1,6 +1,8 @@
 import argparse
 import glob
+import json
 import sys
+import numpy as np
 import torch
 import torch.nn as nn
 import os
@@ -148,10 +150,42 @@ def main():
         ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}_T{args.T}_{args.norm}.pt")
     else:
         ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}.pt")
+    ckpt_base = os.path.splitext(ckpt_path)[0]
+    history_path = ckpt_base + "_history.json"
+    probe_path = ckpt_base + "_probe.npz"
 
     if args.overfit_one_batch:
         overfit_one_batch(model, train_loader, criterion, optimizer, metrics, device, steps=args.steps)
     else:
+        # Pick 4 deterministic test frames (prioritizing Big Rock presence) to track learning per epoch
+        probe_scored = []
+        test_ds = test_loader.dataset
+        for idx in range(len(test_ds)):
+            _, m = test_ds[idx]
+            br = int((m == 3).sum().item())
+            n_cls = int((m != 255).any().item())
+            probe_scored.append(((br > 50, br, n_cls), idx))
+        probe_scored.sort(reverse=True)
+        probe_indices = [idx for _, idx in probe_scored[:4]]
+        probe_imgs = torch.stack([test_ds[i][0] for i in probe_indices]).to(device)
+        probe_masks = torch.stack([test_ds[i][1] for i in probe_indices]).cpu().numpy().astype(np.uint8)
+        probe_preds_epochs = []
+
+        history = {
+            "config": {
+                "model": args.model,
+                "img_size": args.img_size,
+                "epochs": args.epochs,
+                "batch_size": args.batch_size,
+                "lr": args.lr,
+                "T": args.T if args.model in ("spiking_unet", "spiking-unet") else None,
+                "norm": args.norm if args.model in ("spiking_unet", "spiking-unet") else None,
+            },
+            "probe_indices": probe_indices,
+            "epochs": [],
+            "test": None,
+        }
+
         best_score = -1.0
         print("Training started.")
         for epoch in range(1, args.epochs + 1):
@@ -169,6 +203,32 @@ def main():
             )
             scheduler.step()
 
+            history["epochs"].append({
+                "epoch": epoch,
+                "lr": current_lr,
+                "train_loss": train_loss,
+                "train_mIoU": train_stats["mIoU"],
+                "val_loss": val_loss,
+                "val_mIoU": val_stats["mIoU"],
+                "val_per_class_iou": val_stats["per-class_iou"],
+                "val_hazard_miss_rate": val_stats["hazard_miss_rate"],
+                "val_avg_firing_rate": val_stats["avg_firing_rate"],
+            })
+            with open(history_path, "w") as f:
+                json.dump(history, f, indent=2)
+
+            model.eval()
+            with torch.no_grad():
+                p_preds = model(probe_imgs).argmax(dim=1).cpu().numpy().astype(np.uint8)
+            probe_preds_epochs.append(p_preds)
+            np.savez_compressed(
+                probe_path,
+                indices=np.array(probe_indices, dtype=np.int32),
+                images=(probe_imgs[:, 0].cpu().numpy() * 255).astype(np.uint8),
+                masks=probe_masks,
+                preds=np.stack(probe_preds_epochs, axis=0),
+            )
+
             if val_stats["mIoU"] > best_score:
                 best_score = val_stats["mIoU"]
                 torch.save(model.state_dict(), ckpt_path)
@@ -178,6 +238,16 @@ def main():
         test_loss, test_stats = evaluate(model, test_loader, criterion, metrics, device)
         fr_str = f" | Avg Firing Rate {test_stats['avg_firing_rate']*100:.2f}%" if test_stats["avg_firing_rate"] is not None else ""
         print(f"Test Loss {test_loss:.4f} | Test mIoU {test_stats['mIoU']*100:.2f}% | Per-class: {test_stats['per-class_iou']} | Test Hazard Miss Rate {test_stats['hazard_miss_rate']*100:.2f}%{fr_str}")
+
+        history["test"] = {
+            "test_loss": test_loss,
+            "test_mIoU": test_stats["mIoU"],
+            "test_per_class_iou": test_stats["per-class_iou"],
+            "test_hazard_miss_rate": test_stats["hazard_miss_rate"],
+            "test_avg_firing_rate": test_stats["avg_firing_rate"],
+        }
+        with open(history_path, "w") as f:
+            json.dump(history, f, indent=2)
 
 if __name__ == "__main__":
     main()
