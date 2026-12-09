@@ -3,260 +3,283 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SpikeNav-Lens | Segmentation & SNN Learning Visualizer</title>
+  <title>SpikeNav Lens</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #162032;
-      --border: #334155;
-      --text: #e2e8f0;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --red: #ef4444;
-      --amber: #f59e0b;
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-2: #fafafa;
+      --hairline: rgba(0, 0, 0, 0.08);
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --blue: #0071e3;
+      --green: #248a3d;
+      --red: #d70015;
+      --amber: #b25000;
+      --radius: 16px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
       background: var(--bg);
       color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(245, 245, 247, 0.82);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--hairline);
+    }
+    .toolbar {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 24px;
       display: flex;
-      min-height: 100vh;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
     }
-    aside {
-      width: 280px;
-      background: var(--panel-2);
-      border-right: 1px solid var(--border);
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-      flex-shrink: 0;
+    .title { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+    .segmented {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.06);
+      padding: 3px;
+      border-radius: 9px;
+      gap: 2px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .badge {
-      background: var(--accent);
-      color: #082f49;
-      font-weight: 800;
-      font-size: 11px;
-      padding: 4px 8px;
-      border-radius: 6px;
-      letter-spacing: 0.04em;
-    }
-    h1 { font-size: 16px; font-weight: 700; }
-    .nav-btn {
-      width: 100%;
-      text-align: left;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid transparent;
+    .seg-btn {
+      border: none;
       background: transparent;
       color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .nav-btn.active {
-      background: rgba(56, 189, 248, 0.14);
-      border-color: rgba(56, 189, 248, 0.4);
-      color: var(--accent);
-    }
-    label { display: block; font-size: 11px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.05em; }
-    select, input[type="range"] {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px;
       font-size: 12px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    select {
+      appearance: none;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--hairline);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      max-width: 290px;
     }
     main {
-      flex: 1;
-      padding: 22px 26px;
-      overflow-y: auto;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 20px;
     }
-    .view { display: none; flex-direction: column; gap: 18px; }
+    .view { display: none; flex-direction: column; gap: 20px; }
     .view.active { display: flex; }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px 18px;
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius);
+      padding: 20px 22px;
     }
-    .card-title {
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 12px;
+    .panel-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      color: #f8fafc;
+      margin-bottom: 14px;
+      gap: 12px;
     }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .img-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px;
-      text-align: center;
+    .panel-head h2 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 28px; }
+    .frame img {
+      width: 100%;
+      display: block;
+      border-radius: 10px;
+      background: #e5e5ea;
     }
-    .img-box img { width: 100%; border-radius: 4px; display: block; }
-    .img-cap { font-size: 11px; color: var(--muted); margin-top: 6px; font-weight: 600; }
-    .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11px; color: var(--muted); margin-top: 10px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-    .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
-    .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
-    .stat-k { font-size: 11px; color: var(--muted); }
-    .stat-v { font-size: 18px; font-weight: 700; margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
-    .stage-strip { display: flex; flex-wrap: wrap; gap: 10px; }
-    .stage-item { width: 125px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px; text-align: center; }
-    .stage-item img { width: 100%; border-radius: 4px; image-rendering: pixelated; }
-    .stage-name { font-size: 11px; font-weight: 700; margin-top: 4px; }
-    .stage-shape { font-size: 10px; color: var(--muted); }
-    .grad-row { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 11px; }
-    .grad-lbl { width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: monospace; }
-    .grad-bar-wrap { flex: 1; background: var(--bg); height: 10px; border-radius: 99px; overflow: hidden; }
-    .grad-bar { height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); }
-    .grad-val { width: 70px; text-align: right; font-family: monospace; }
-    .formula-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-family: monospace; font-size: 12px; margin-bottom: 12px; color: #bae6fd; }
-    svg.chart { width: 100%; height: 220px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
-    .muted-msg { color: var(--muted); font-size: 13px; padding: 14px 0; }
-    @media (max-width: 1100px) {
-      .grid-4, .grid-2, .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .frame-cap { font-size: 11px; color: var(--muted); margin-top: 7px; font-weight: 500; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .kpis {
+      display: flex;
+      gap: 28px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--hairline);
+      margin-bottom: 14px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
+    .formula {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--hairline); }
+    th { font-size: 11px; color: var(--muted); font-weight: 500; }
+    tr:last-child td { border-bottom: none; }
+    .internals-split { display: flex; gap: 20px; align-items: flex-start; }
+    .filters-img { width: 150px; border-radius: 10px; display: block; border: 1px solid var(--hairline); }
+    .grads { flex: 1; display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto; }
+    .grad-row { display: flex; align-items: center; gap: 10px; font-size: 11px; }
+    .grad-name { width: 145px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .grad-track { flex: 1; height: 5px; background: rgba(0, 0, 0, 0.06); border-radius: 99px; overflow: hidden; }
+    .grad-fill { height: 100%; background: var(--blue); border-radius: 99px; }
+    .grad-num { width: 58px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+    .tile { flex: 0 0 112px; text-align: center; }
+    .tile img { width: 112px; height: 112px; object-fit: cover; border-radius: 10px; border: 1px solid var(--hairline); image-rendering: pixelated; }
+    .tile-t { font-size: 11px; font-weight: 600; margin-top: 5px; }
+    .tile-s { font-size: 10px; color: var(--muted); }
+    svg.chart { width: 100%; height: 210px; background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 10px; }
+    .charts-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    input[type="range"] { width: 100%; accent-color: var(--blue); margin-bottom: 14px; }
+    @media (max-width: 960px) {
+      .grid-4, .grid-2, .charts-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-2 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <aside>
-    <div class="brand">
-      <span class="badge">SPIKENAV</span>
-      <h1>SpikeNav-Lens</h1>
+  <header>
+    <div class="toolbar">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <span class="title">SpikeNav Lens</span>
+        <div class="segmented">
+          <button class="seg-btn active" data-view="inspect">Inspect</button>
+          <button class="seg-btn" data-view="training">Training</button>
+        </div>
+      </div>
+      <div class="controls">
+        <select id="model-select" aria-label="Model checkpoint"></select>
+        <select id="sample-select" aria-label="Test frame"></select>
+      </div>
     </div>
-
-    <div style="display:flex; flex-direction:column; gap:6px;">
-      <button class="nav-btn active" data-view="inspect">Sample & Neuron Inspector</button>
-      <button class="nav-btn" data-view="training">Training Curves & Epochs</button>
-    </div>
-
-    <div>
-      <label for="model-select">Checkpoint</label>
-      <select id="model-select"></select>
-    </div>
-
-    <div>
-      <label for="sample-select">Test Frame (Big Rock / Hazard Priority)</label>
-      <select id="sample-select"></select>
-    </div>
-
-    <div class="card" style="padding:12px; font-size:11px; color:var(--muted); line-height:1.5;">
-      <div><strong>Hazard Map Colors</strong></div>
-      <div><span class="dot" style="background:var(--red)"></span>Missed Hazard (FN_haz)</div>
-      <div><span class="dot" style="background:var(--green)"></span>Caught Hazard (TP_haz)</div>
-      <div><span class="dot" style="background:var(--amber)"></span>False Hazard Alarm (FP_haz)</div>
-      <div><span class="dot" style="background:#4678b4"></span>Correct Safe (Soil/Bedrock)</div>
-    </div>
-  </aside>
+  </header>
 
   <main>
     <div id="view-inspect" class="view active">
-      <div class="card">
-        <div class="card-title">
-          <span>Prediction & Exact Hazard-Miss Pixel Overlap</span>
-          <span id="inspect-status" style="font-size:11px; color:var(--muted);">Loading...</span>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Prediction &amp; Hazard Overlap</h2>
+          <span id="inspect-status" class="meta">Loading...</span>
         </div>
         <div class="grid-4">
-          <div class="img-box"><img id="img-input" /><div class="img-cap">Navcam Input</div></div>
-          <div class="img-box"><img id="img-gt" /><div class="img-cap">Ground Truth (min3)</div></div>
-          <div class="img-box"><img id="img-pred" /><div class="img-cap">Model Prediction</div></div>
-          <div class="img-box"><img id="img-hazard" /><div class="img-cap">Hazard-Miss Overlap</div></div>
+          <div class="frame"><img id="img-input" alt="Input" /><div class="frame-cap">Input</div></div>
+          <div class="frame"><img id="img-gt" alt="Ground Truth" /><div class="frame-cap">Ground Truth</div></div>
+          <div class="frame"><img id="img-pred" alt="Prediction" /><div class="frame-cap">Prediction</div></div>
+          <div class="frame"><img id="img-hazard" alt="Hazard Overlap" /><div class="frame-cap">Hazard Overlap</div></div>
         </div>
         <div class="legend">
-          <span><span class="dot" style="background:rgb(160,110,70)"></span>Soil (safe)</span>
-          <span><span class="dot" style="background:rgb(90,120,170)"></span>Bedrock (safe)</span>
-          <span><span class="dot" style="background:rgb(235,200,80)"></span>Sand (hazard)</span>
-          <span><span class="dot" style="background:rgb(220,50,50)"></span>Big Rock (hazard)</span>
+          <span><span class="dot" style="background:rgb(160,110,70)"></span>Soil</span>
+          <span><span class="dot" style="background:rgb(90,120,170)"></span>Bedrock</span>
+          <span><span class="dot" style="background:rgb(235,200,80)"></span>Sand</span>
+          <span><span class="dot" style="background:rgb(220,50,50)"></span>Big Rock</span>
+          <span style="margin-left:auto;"><span class="dot" style="background:#ef4444"></span>Missed Hazard (FN)</span>
+          <span><span class="dot" style="background:#22c55e"></span>Caught Hazard (TP)</span>
+          <span><span class="dot" style="background:#f59e0b"></span>False Alarm (FP)</span>
         </div>
-      </div>
+      </section>
 
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-title"><span>Live Formula & Per-Class Confusion Counts (This Frame)</span></div>
-          <div class="stats-row">
-            <div class="stat"><div class="stat-k">Frame Loss</div><div class="stat-v" id="st-loss">-</div></div>
-            <div class="stat"><div class="stat-k">Frame mIoU</div><div class="stat-v" id="st-miou">-</div></div>
-            <div class="stat"><div class="stat-k">Hazard-Miss</div><div class="stat-v" id="st-hm" style="color:var(--red);">-</div></div>
-            <div class="stat"><div class="stat-k">False Alarms</div><div class="stat-v" id="st-fp" style="color:var(--amber);">-</div></div>
-          </div>
-          <div class="formula-box" id="hm-formula">Hazard-Miss = FN_haz / (TP_haz + FN_haz)</div>
-          <table>
-            <thead><tr><th>Class</th><th>TP</th><th>FP</th><th>FN</th><th>IoU (%)</th></tr></thead>
-            <tbody id="class-tbody"></tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <div class="card-title"><span>Learned Layer-1 Filters & Backprop / BPTT Gradient Flow</span></div>
-          <div style="display:flex; gap:16px; align-items:flex-start;">
-            <div>
-              <div class="img-box" style="width:185px;"><img id="img-filters" /><div class="img-cap">First-Layer Filters</div></div>
+      <section class="panel">
+        <div class="grid-2">
+          <div>
+            <div class="panel-head"><h2>Frame Metrics</h2></div>
+            <div class="kpis">
+              <div><div class="kpi-label">Loss</div><div class="kpi-val" id="st-loss">-</div></div>
+              <div><div class="kpi-label">Frame mIoU</div><div class="kpi-val" id="st-miou">-</div></div>
+              <div><div class="kpi-label">Hazard-Miss</div><div class="kpi-val" id="st-hm" style="color:var(--red);">-</div></div>
+              <div><div class="kpi-label">False Alarms</div><div class="kpi-val" id="st-fp" style="color:var(--amber);">-</div></div>
             </div>
-            <div style="flex:1; max-height:260px; overflow-y:auto;" id="grad-list"></div>
+            <div class="formula" id="hm-formula">Hazard-Miss = FN_haz / (TP_haz + FN_haz)</div>
+            <table>
+              <thead><tr><th>Class</th><th>TP</th><th>FP</th><th>FN</th><th>IoU</th></tr></thead>
+              <tbody id="class-tbody"></tbody>
+            </table>
+          </div>
+
+          <div>
+            <div class="panel-head"><h2>Filters &amp; Gradient Flow</h2></div>
+            <div class="internals-split">
+              <div>
+                <img id="img-filters" class="filters-img" alt="Layer 1 filters" />
+                <div class="frame-cap" style="text-align:center;">Layer-1 Filters</div>
+              </div>
+              <div class="grads" id="grad-list"></div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="card">
-        <div class="card-title"><span>Layer Activations (What Features Each Stage Extracts)</span></div>
-        <div class="stage-strip" id="stage-strip"></div>
-      </div>
-
-      <div class="card" id="snn-card" style="display:none;">
-        <div class="card-title"><span>Spiking Dynamics Across Timesteps (enc1 Binary Spikes S[t] & Membrane V[t])</span></div>
-        <div class="stage-strip" id="snn-strip"></div>
-      </div>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Internal Representations</h2>
+          <div class="segmented" id="layer-mode-toggle" style="display:none;">
+            <button class="seg-btn active" data-lmode="stages">Stages</button>
+            <button class="seg-btn" data-lmode="snn">Spikes &amp; Membrane</button>
+          </div>
+        </div>
+        <div class="strip" id="stage-strip"></div>
+        <div class="strip" id="snn-strip" style="display:none;"></div>
+      </section>
     </div>
 
     <div id="view-training" class="view">
-      <div class="card">
-        <div class="card-title">
-          <span>Epoch Learning Curves</span>
-          <span id="hist-meta" style="font-size:11px; color:var(--muted);"></span>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Training Curves</h2>
+          <span id="hist-meta" class="meta"></span>
         </div>
-        <div id="hist-empty" class="muted-msg" style="display:none;">
-          No saved history JSON found for this checkpoint yet. New runs with updated train.py automatically save *_history.json and *_probe.npz after every epoch.
+        <div id="hist-empty" class="meta" style="display:none; padding: 12px 0;">
+          No saved history for this checkpoint yet. Runs started with updated train.py log curves and epoch probes automatically.
         </div>
-        <div id="hist-charts" class="grid-2" style="display:none;">
+        <div id="hist-charts" class="charts-2" style="display:none;">
           <div>
-            <div class="img-cap" style="margin-bottom:6px;">Train vs. Validation Loss</div>
-            <svg id="svg-loss" class="chart" viewBox="0 0 460 220"></svg>
+            <div class="frame-cap" style="margin-bottom:6px;">Loss</div>
+            <svg id="svg-loss" class="chart" viewBox="0 0 460 210"></svg>
           </div>
           <div>
-            <div class="img-cap" style="margin-bottom:6px;">Validation mIoU (%) & Hazard-Miss Rate (%)</div>
-            <svg id="svg-miou" class="chart" viewBox="0 0 460 220"></svg>
+            <div class="frame-cap" style="margin-bottom:6px;">Validation mIoU &amp; Hazard-Miss (%)</div>
+            <svg id="svg-miou" class="chart" viewBox="0 0 460 210"></svg>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div class="card" id="probe-card" style="display:none;">
-        <div class="card-title">
-          <span>Epoch-by-Epoch Probe Playback</span>
-          <span id="probe-ep-label" style="font-size:12px; color:var(--accent);">Epoch 1</span>
+      <section class="panel" id="probe-card" style="display:none;">
+        <div class="panel-head">
+          <h2>Epoch Playback</h2>
+          <span id="probe-ep-label" class="meta" style="color:var(--blue); font-weight:600;">Epoch 1</span>
         </div>
-        <div style="margin-bottom:14px;">
-          <input id="probe-slider" type="range" min="0" max="0" value="0" />
-        </div>
-        <div id="probe-grid" style="display:flex; flex-direction:column; gap:12px;"></div>
-      </div>
+        <input id="probe-slider" type="range" min="0" max="0" value="0" />
+        <div id="probe-grid" style="display:flex; flex-direction:column; gap:14px;"></div>
+      </section>
     </div>
   </main>
 
@@ -266,13 +289,23 @@
     let models = [];
     let currentImgSize = 512;
 
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
+    document.querySelectorAll(".toolbar .seg-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".toolbar .seg-btn").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("view-" + btn.dataset.view).classList.add("active");
         if (btn.dataset.view === "training") loadHistory();
+      });
+    });
+
+    document.querySelectorAll("#layer-mode-toggle .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#layer-mode-toggle .seg-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const isSnn = btn.dataset.lmode === "snn";
+        document.getElementById("stage-strip").style.display = isSnn ? "none" : "flex";
+        document.getElementById("snn-strip").style.display = isSnn ? "flex" : "none";
       });
     });
 
@@ -283,7 +316,7 @@
       models.forEach((m) => {
         const opt = document.createElement("option");
         opt.value = m.id;
-        opt.textContent = m.label + (m.has_history ? " [logs]" : "");
+        opt.textContent = m.label + (m.has_history ? " (logged)" : "");
         modelSel.appendChild(opt);
       });
       await refreshSamples();
@@ -302,7 +335,7 @@
       samples.forEach((s) => {
         const opt = document.createElement("option");
         opt.value = s.index;
-        opt.textContent = `#${s.index} (${s.classes} cls | BigRock ${s.big_rock_px}px | Sand ${s.sand_px}px)`;
+        opt.textContent = `Frame #${s.index} (Rock ${s.big_rock_px}px)`;
         sampleSel.appendChild(opt);
       });
       if (prev && [...sampleSel.options].some((o) => o.value === prev)) sampleSel.value = prev;
@@ -311,10 +344,10 @@
     async function runInspect() {
       const modelId = modelSel.value;
       const sampleIdx = sampleSel.value || 0;
-      document.getElementById("inspect-status").textContent = "Running forward + backward...";
+      document.getElementById("inspect-status").textContent = "Computing...";
       const res = await fetch(`/api/inspect?model=${encodeURIComponent(modelId)}&sample=${sampleIdx}`);
       const d = await res.json();
-      document.getElementById("inspect-status").textContent = `Frame #${d.sample_index} ready`;
+      document.getElementById("inspect-status").textContent = `Frame #${d.sample_index}`;
 
       document.getElementById("img-input").src = d.images.input;
       document.getElementById("img-gt").src = d.images.gt;
@@ -325,74 +358,76 @@
       document.getElementById("st-loss").textContent = d.loss;
       document.getElementById("st-miou").textContent = d.frame_miou + "%";
       document.getElementById("st-hm").textContent = d.hazard_stats.hazard_miss_rate + "%";
-      document.getElementById("st-fp").textContent = d.hazard_stats.fp_haz.toLocaleString() + " px";
+      document.getElementById("st-fp").textContent = d.hazard_stats.fp_haz.toLocaleString();
 
       const h = d.hazard_stats;
       document.getElementById("hm-formula").textContent =
-        `Hazard-Miss = ${h.fn_haz} / (${h.tp_haz} + ${h.fn_haz}) = ${h.hazard_miss_rate}%`;
+        `Hazard-Miss = ${h.fn_haz.toLocaleString()} / (${h.tp_haz.toLocaleString()} + ${h.fn_haz.toLocaleString()}) = ${h.hazard_miss_rate}%`;
 
       const tbody = document.getElementById("class-tbody");
       tbody.innerHTML = "";
       d.per_class.forEach((r) => {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${r.class}</td><td>${r.tp.toLocaleString()}</td><td>${r.fp.toLocaleString()}</td><td>${r.fn.toLocaleString()}</td><td><strong>${r.iou !== null ? r.iou + "%" : "N/A"}</strong></td>`;
+        tr.innerHTML = `<td>${r.class}</td><td>${r.tp.toLocaleString()}</td><td>${r.fp.toLocaleString()}</td><td>${r.fn.toLocaleString()}</td><td><strong>${r.iou !== null ? r.iou + "%" : "-"}</strong></td>`;
         tbody.appendChild(tr);
       });
 
       const gradList = document.getElementById("grad-list");
       gradList.innerHTML = "";
       d.gradients.forEach((g) => {
-        const div = document.createElement("div");
-        div.className = "grad-row";
-        div.innerHTML = `<span class="grad-lbl" title="${g.layer}">${g.layer}</span><div class="grad-bar-wrap"><div class="grad-bar" style="width:${g.pct}%"></div></div><span class="grad-val">${g.norm_str}</span>`;
-        gradList.appendChild(div);
+        const row = document.createElement("div");
+        row.className = "grad-row";
+        row.innerHTML = `<span class="grad-name" title="${g.layer}">${g.layer}</span><div class="grad-track"><div class="grad-fill" style="width:${g.pct}%"></div></div><span class="grad-num">${g.norm_str}</span>`;
+        gradList.appendChild(row);
       });
 
       const strip = document.getElementById("stage-strip");
       strip.innerHTML = "";
       d.stage_maps.forEach((s) => {
-        const card = document.createElement("div");
-        card.className = "stage-item";
-        card.innerHTML = `<img src="${s.png}" /><div class="stage-name">${s.name}</div><div class="stage-shape">${s.shape.join("x")}</div>`;
-        strip.appendChild(card);
+        const el = document.createElement("div");
+        el.className = "tile";
+        el.innerHTML = `<img src="${s.png}" /><div class="tile-t">${s.name}</div><div class="tile-s">${s.shape.slice(1).join("x")}</div>`;
+        strip.appendChild(el);
       });
 
-      const snnCard = document.getElementById("snn-card");
+      const toggle = document.getElementById("layer-mode-toggle");
       const snnStrip = document.getElementById("snn-strip");
       if (d.snn_steps && d.snn_steps.length > 0) {
-        snnCard.style.display = "block";
+        toggle.style.display = "inline-flex";
         snnStrip.innerHTML = "";
         d.snn_steps.forEach((st) => {
           const sp = document.createElement("div");
-          sp.className = "stage-item";
-          sp.innerHTML = `<img src="${st.spike_png}" /><div class="stage-name">S[t=${st.t}]</div><div class="stage-shape">${st.firing_rate}% active</div>`;
+          sp.className = "tile";
+          sp.innerHTML = `<img src="${st.spike_png}" /><div class="tile-t">S[t=${st.t}]</div><div class="tile-s">${st.firing_rate}% active</div>`;
           const mem = document.createElement("div");
-          mem.className = "stage-item";
-          mem.innerHTML = `<img src="${st.mem_png}" /><div class="stage-name">V[t=${st.t}]</div><div class="stage-shape">membrane</div>`;
+          mem.className = "tile";
+          mem.innerHTML = `<img src="${st.mem_png}" /><div class="tile-t">V[t=${st.t}]</div><div class="tile-s">membrane</div>`;
           snnStrip.appendChild(sp);
           snnStrip.appendChild(mem);
         });
       } else {
-        snnCard.style.display = "none";
+        toggle.style.display = "none";
+        strip.style.display = "flex";
+        snnStrip.style.display = "none";
+        document.querySelectorAll("#layer-mode-toggle .seg-btn").forEach((b, i) => b.classList.toggle("active", i === 0));
       }
     }
 
     function drawLines(svgId, series) {
       const svg = document.getElementById(svgId);
       svg.innerHTML = "";
-      const W = 460, H = 220, pad = 34;
+      const W = 460, H = 210, pad = 34;
       const allVals = series.flatMap((s) => s.values);
       if (allVals.length === 0) return;
       const mn = Math.min(...allVals), mx = Math.max(...allVals);
       const span = Math.max(mx - mn, 1e-6);
       const n = series[0].values.length;
 
-      // Grid & min/max labels
       [0, 0.5, 1].forEach((frac) => {
         const y = H - pad - frac * (H - 2 * pad);
         const val = (mn + frac * span).toFixed(2);
-        svg.innerHTML += `<line x1="${pad}" y1="${y}" x2="${W-16}" y2="${y}" stroke="#334155" stroke-dasharray="3 3" />`;
-        svg.innerHTML += `<text x="6" y="${y+4}" fill="#94a3b8" font-size="10">${val}</text>`;
+        svg.innerHTML += `<line x1="${pad}" y1="${y}" x2="${W-16}" y2="${y}" stroke="rgba(0,0,0,0.08)" stroke-dasharray="3 3" />`;
+        svg.innerHTML += `<text x="6" y="${y+4}" fill="#6e6e73" font-size="10">${val}</text>`;
       });
 
       series.forEach((s, idx) => {
@@ -402,7 +437,7 @@
           return `${x.toFixed(1)},${y.toFixed(1)}`;
         }).join(" ");
         svg.innerHTML += `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" points="${pts}" />`;
-        svg.innerHTML += `<text x="${pad + idx * 135}" y="16" fill="${s.color}" font-size="11" font-weight="700">${s.label} (${s.values[s.values.length-1].toFixed(2)})</text>`;
+        svg.innerHTML += `<text x="${pad + idx * 140}" y="16" fill="${s.color}" font-size="11" font-weight="600">${s.label} (${s.values[s.values.length-1].toFixed(2)})</text>`;
       });
     }
 
@@ -419,15 +454,15 @@
         empty.style.display = "none";
         charts.style.display = "grid";
         const eps = d.history.epochs;
-        const tStr = d.history.test ? ` | Test mIoU: ${(d.history.test.test_mIoU * 100).toFixed(2)}% | Test HM: ${(d.history.test.test_hazard_miss_rate * 100).toFixed(2)}%` : "";
+        const tStr = d.history.test ? ` | Test mIoU ${(d.history.test.test_mIoU * 100).toFixed(2)}%` : "";
         meta.textContent = `${eps.length} epochs${tStr}`;
         drawLines("svg-loss", [
-          { label: "Train Loss", color: "#38bdf8", values: eps.map((e) => e.train_loss) },
-          { label: "Val Loss", color: "#a855f7", values: eps.map((e) => e.val_loss) },
+          { label: "Train Loss", color: "#0071e3", values: eps.map((e) => e.train_loss) },
+          { label: "Val Loss", color: "#8944ab", values: eps.map((e) => e.val_loss) },
         ]);
         drawLines("svg-miou", [
-          { label: "Val mIoU %", color: "#22c55e", values: eps.map((e) => e.val_mIoU * 100) },
-          { label: "Val HM %", color: "#ef4444", values: eps.map((e) => e.val_hazard_miss_rate * 100) },
+          { label: "Val mIoU %", color: "#248a3d", values: eps.map((e) => e.val_mIoU * 100) },
+          { label: "Val HM %", color: "#d70015", values: eps.map((e) => e.val_hazard_miss_rate * 100) },
         ]);
       } else {
         empty.style.display = "block";
@@ -441,17 +476,17 @@
         const slider = document.getElementById("probe-slider");
         slider.max = d.probe.num_epochs - 1;
         slider.value = d.probe.epoch - 1;
-        document.getElementById("probe-ep-label").textContent = `Epoch ${d.probe.epoch} / ${d.probe.num_epochs}`;
+        document.getElementById("probe-ep-label").textContent = `Epoch ${d.probe.epoch} of ${d.probe.num_epochs}`;
         const grid = document.getElementById("probe-grid");
         grid.innerHTML = "";
         d.probe.frames.forEach((f) => {
           const row = document.createElement("div");
           row.className = "grid-4";
           row.innerHTML = `
-            <div class="img-box"><img src="${f.input}" /><div class="img-cap">Input</div></div>
-            <div class="img-box"><img src="${f.gt}" /><div class="img-cap">GT</div></div>
-            <div class="img-box"><img src="${f.pred}" /><div class="img-cap">Pred (Ep ${d.probe.epoch})</div></div>
-            <div class="img-box"><img src="${f.hazard_map}" /><div class="img-cap">Hazard Overlap</div></div>
+            <div class="frame"><img src="${f.input}" /><div class="frame-cap">Input</div></div>
+            <div class="frame"><img src="${f.gt}" /><div class="frame-cap">GT</div></div>
+            <div class="frame"><img src="${f.pred}" /><div class="frame-cap">Pred (Ep ${d.probe.epoch})</div></div>
+            <div class="frame"><img src="${f.hazard_map}" /><div class="frame-cap">Hazard Overlap</div></div>
           `;
           grid.appendChild(row);
         });
