@@ -10,7 +10,7 @@ from models.spiking_unet import SpikingUNet
 
 SEGFORMER_ATTN_MACS = 2 * 2 * (128**2 * 256 * 32 + 64**2 * 256 * 64 + 32**2 * 256 * 160 + 16**2 * 256 * 256)
 
-def measure_model(model, x, is_snn=False):
+def measure_model(model, x, is_snn=False, full_sop=False):
     totals = {"macs": 0.0, "sops": 0.0}
     seen = set()
 
@@ -37,7 +37,7 @@ def measure_model(model, x, is_snn=False):
                 if name not in seen:
                     totals["macs"] += layer_macs
                 seen.add(name)
-            elif name.startswith("dec") and name.endswith(".conv1"):
+            elif (not full_sop) and name.startswith("dec") and name.endswith(".conv1"):
                 # First half of channels come from ConvTranspose2d (continuous floats -> MACs);
                 # second half come from encoder skip connection (binary spikes -> SOPs).
                 half = x_in.shape[1] // 2

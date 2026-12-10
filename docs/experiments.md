@@ -25,6 +25,7 @@
 | `E03b` | Spiking U-Net (GN) | SNN | 1 | 1.94 | 2.45 MAC + 1.64 SOP | 12.76 | 57.18 | 20.51 | 82.37 | 74.60 | 71.76 | 0.00 | 15.97% | `GroupNorm(8)` ablation (`best_spiking-unet_T1_2.pt`), evaluated on local MPS FP32 (`T=1` BN under same MPS FP32 eval: 63.08% mIoU / 12.90% HM / 12.56% Big Rock) |
 | `E04` | Spiking U-Net | SNN | 2 | 1.94 | 4.87 MAC + 3.99 SOP | 25.99 | 67.07 | 13.39 | 90.14 | 77.08 | 82.73 | 18.33 | 20.07% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 59.63%), `bs=16`, `lr=1e-3` (`best_spiking-unet_T2.pt`; +19.69% over naive BN's 47.38%; idealized all-SOP upsample: 8.11 mJ) |
 | `E05` | Spiking U-Net | SNN | 4 | 1.94 | 9.70 MAC + 9.32 SOP | 53.02 | 67.85 | 7.45 | 89.66 | 80.13 | 87.20 | 14.41 | 23.12% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 63.82%), `bs=16`, `lr=1e-3` (`best_spiking-unet_T4.pt`; +10.26% over naive BN's 57.59%; idealized all-SOP upsample: 17.26 mJ) |
+| `E05b` | Spiking U-Net (`256x256`) | SNN | 4 | 1.94 | — (pending) | — (pending) | 67.00 | 15.47 | 86.18 | 80.05 | 76.30 | 25.47 | 22.82% | Colab L4, 13 shards, `img_size=256`, `GroupNorm(8)`, `16 ep`, `bs=16`, `lr=1e-3` (Test Loss `0.3157`; `best_spiking_unet_256_T4_gn.pt`) |
 | `E06` | Spiking U-Net | SNN | 8 | 1.94 | 19.37 MAC + 17.04 SOP | 104.41 | 61.50 | 20.40 | 83.61 | 82.92 | 70.23 | 9.23 | 21.32% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 57.79%), `bs=8`, `lr=1e-3` (`best_spiking-unet_T8.pt`; slower BPTT convergence under fixed 12 ep; idealized all-SOP upsample: 32.90 mJ) |
 
 ---

@@ -76,7 +76,7 @@ def evaluate(model, loader, criterion, metrics, device):
 
     firing_rates = []
     hooks = [
-        m.register_forward_hook(lambda mod, inp, out: firing_rates.append(out[0].detach().mean().item()))
+        m.register_forward_hook(lambda mod, inp, out: firing_rates.append(out[0].detach().mean()))
         for m in model.modules()
         if isinstance(m, snn.Leaky)
     ]
@@ -97,7 +97,7 @@ def evaluate(model, loader, criterion, metrics, device):
             h.remove()
 
     stats = metrics.compute()
-    stats["avg_firing_rate"] = (sum(firing_rates) / len(firing_rates)) if firing_rates else None
+    stats["avg_firing_rate"] = (sum(firing_rates) / len(firing_rates)).mean().item() if firing_rates else None
     return total_loss / len(loader), stats
 
 def main():
@@ -115,6 +115,7 @@ def main():
     parser.add_argument("--save-dir", type=str, default="checkpoints")
     parser.add_argument("--T", type=int, default=4)
     parser.add_argument("--norm", type=str, default="gn")
+    parser.add_argument("--full-sop", action="store_true")
     args = parser.parse_args()
 
     device = get_device()
@@ -129,7 +130,7 @@ def main():
     elif args.model == "unet":
         model = UNet(in_channels=1, num_classes=4, base=16).to(device)
     else:
-        model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm=args.norm).to(device)
+        model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm=args.norm, full_sop=args.full_sop).to(device)
     print(f"Model loaded: {model}")
 
     criterion = CombinedLoss(ce_weight=0.5, sd_weight=0.5, ignore_index=255)
@@ -147,7 +148,8 @@ def main():
 
     os.makedirs(args.save_dir, exist_ok=True)
     if args.model in ("spiking_unet", "spiking-unet"):
-        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}_T{args.T}_{args.norm}.pt")
+        fullsop = "fullsop" if args.full_sop else ""
+        ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}_T{args.T}_{args.norm}_{fullsop}.pt")
     else:
         ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}.pt")
     ckpt_base = os.path.splitext(ckpt_path)[0]

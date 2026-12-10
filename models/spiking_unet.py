@@ -4,14 +4,14 @@ import snntorch as snn
 from snntorch import surrogate
 
 class SpikingDoubleConv(nn.Module):
-    def __init__(self, in_ch, out_ch, beta=0.9, slope=25, norm="gn"):
+    def __init__(self, in_ch, out_ch, beta=0.9, slope=25, norm='gn'):
         super().__init__()
         self.conv1 = nn.Conv2d(in_ch, out_ch, kernel_size=3, padding=1) 
-        self.bn1 = nn.GroupNorm(8, out_ch) if norm == "gn" else nn.BatchNorm2d(out_ch)
+        self.bn1 = nn.GroupNorm(8, out_ch) if norm == 'gn' else nn.BatchNorm2d(out_ch)
         self.lif1 = snn.Leaky(beta=beta, spike_grad=surrogate.fast_sigmoid(slope=slope))
 
         self.conv2 = nn.Conv2d(out_ch, out_ch, kernel_size=3, padding=1) 
-        self.bn2 = nn.GroupNorm(8, out_ch) if norm == "gn" else nn.BatchNorm2d(out_ch)
+        self.bn2 = nn.GroupNorm(8, out_ch) if norm == 'gn' else nn.BatchNorm2d(out_ch)
         self.lif2 = snn.Leaky(beta=beta, spike_grad=surrogate.fast_sigmoid(slope=slope))
 
     def init_mem(self):
@@ -23,12 +23,28 @@ class SpikingDoubleConv(nn.Module):
 
         return (spk2, mem1, mem2)
 
+class SpikingConvTranspose(nn.Module):
+    def __init__(self, in_ch, out_ch, kernel_size=2, stride=2, beta=0.9, slope=25, norm='gn'):
+        super().__init__()
+        self.upconv = nn.ConvTranspose2d(in_channels=in_ch, out_channels=out_ch, kernel_size=kernel_size, stride=stride)
+        self.norm = nn.GroupNorm(8, out_ch) if norm == 'gn' else nn.BatchNorm2d(out_ch)
+        self.lif = snn.Leaky(beta=beta, spike_grad=surrogate.fast_sigmoid(slope=slope))
+
+    def init_mem(self):
+        return self.lif.init_leaky()
+
+    def forward(self, x, mem):
+        spk, mem = self.lif(self.norm(self.upconv(x)), mem)
+
+        return (spk, mem)
+
 
 class SpikingUNet(nn.Module):
-    def __init__(self, in_channels=1, num_classes=4, base=16, T=4, beta=0.9, slope=25, norm="gn"):
+    def __init__(self, in_channels=1, num_classes=4, base=16, T=4, beta=0.9, slope=25, norm="gn", full_sop=False):
         super().__init__()
         self.pool = nn.MaxPool2d(2)
         self.T = T
+        self.full_sop = full_sop
 
         # encoder
         self.enc1 = SpikingDoubleConv(in_channels, base, beta=beta, slope=slope, norm=norm) # MAC layer
@@ -40,20 +56,23 @@ class SpikingUNet(nn.Module):
         self.bottleneck = SpikingDoubleConv(base*8, base*16, beta=beta, slope=slope, norm=norm)
 
         # decoder
-        self.up4 = nn.ConvTranspose2d(base*16, base*8, kernel_size=2, stride=2)
+        self.up4 = nn.ConvTranspose2d(base*16, base*8, kernel_size=2, stride=2) if full_sop == False else SpikingConvTranspose(base*16, base*8, kernel_size=2, stride=2, beta=beta, slope=slope, norm=norm)
         self.dec4 = SpikingDoubleConv(base*16, base*8, beta=beta, slope=slope, norm=norm)
 
-        self.up3 = nn.ConvTranspose2d(base*8, base*4, kernel_size=2, stride=2)
+        self.up3 = nn.ConvTranspose2d(base*8, base*4, kernel_size=2, stride=2) if full_sop == False else SpikingConvTranspose(base*8, base*4, kernel_size=2, stride=2, beta=beta, slope=slope, norm=norm)
         self.dec3 = SpikingDoubleConv(base*8, base*4, beta=beta, slope=slope, norm=norm)
 
-        self.up2 = nn.ConvTranspose2d(base*4, base*2, kernel_size=2, stride=2)
+        self.up2 = nn.ConvTranspose2d(base*4, base*2, kernel_size=2, stride=2) if full_sop == False else SpikingConvTranspose(base*4, base*2, kernel_size=2, stride=2, beta=beta, slope=slope, norm=norm)
         self.dec2 = SpikingDoubleConv(base*4, base*2, beta=beta, slope=slope, norm=norm)
 
-        self.up1 = nn.ConvTranspose2d(base*2, base, kernel_size=2, stride=2)
+        self.up1 = nn.ConvTranspose2d(base*2, base, kernel_size=2, stride=2) if full_sop == False else SpikingConvTranspose(base*2, base, kernel_size=2, stride=2, beta=beta, slope=slope, norm=norm)
         self.dec1 = SpikingDoubleConv(base*2, base, beta=beta, slope=slope, norm=norm)
 
         # head
         self.head = nn.Conv2d(base, num_classes, kernel_size=1)
+
+    def _up(self, layer, x, mem):
+        return layer(x, mem) if self.full_sop == True else (layer(x), None)
 
     def forward(self, x):
         # membraine reset for each batch
@@ -61,11 +80,19 @@ class SpikingUNet(nn.Module):
         m_e2 = self.enc2.init_mem()
         m_e3 = self.enc3.init_mem()
         m_e4 = self.enc4.init_mem()
+
         m_b = self.bottleneck.init_mem()
+
         m_d4 = self.dec4.init_mem()
         m_d3 = self.dec3.init_mem()
         m_d2 = self.dec2.init_mem()
         m_d1 = self.dec1.init_mem()
+
+        m_u4 = self.up4.init_mem() if self.full_sop == True else None
+        m_u3 = self.up3.init_mem() if self.full_sop == True else None
+        m_u2 = self.up2.init_mem() if self.full_sop == True else None
+        m_u1 = self.up1.init_mem() if self.full_sop == True else None
+
         logits_rec = []
 
         for t in range(self.T):
@@ -79,19 +106,19 @@ class SpikingUNet(nn.Module):
             b, *m_b = self.bottleneck(self.pool(e4), *m_b)
 
             # decoder
-            u4 = self.up4(b)
+            u4, m_u4 = self._up(self.up4, b, m_u4)
             u4 = torch.cat([u4, e4], dim=1)
             d4, *m_d4 = self.dec4(u4, *m_d4)
 
-            u3 = self.up3(d4)
+            u3, m_u3 = self._up(self.up3, d4, m_u3)
             u3 = torch.cat([u3, e3], dim=1)
             d3, *m_d3 = self.dec3(u3, *m_d3)
 
-            u2 = self.up2(d3)
+            u2, m_u2 = self._up(self.up2, d3, m_u2)
             u2 = torch.cat([u2, e2], dim=1)
             d2, *m_d2 = self.dec2(u2, *m_d2)
 
-            u1 = self.up1(d2)
+            u1, m_u1 = self._up(self.up1, d2, m_u1)
             u1 = torch.cat([u1, e1], dim=1)
             d1, *m_d1 = self.dec1(u1, *m_d1)  
 
