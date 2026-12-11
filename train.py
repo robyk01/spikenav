@@ -56,8 +56,13 @@ def train_one_epoch(model, loader, criterion, optimizer, metrics, device):
 
         optimizer.zero_grad()
         with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_cuda):
-            logits = model(images)
-            loss = criterion(logits, masks)
+            if use_cuda and isinstance(model, SpikingUNet):
+                with torch.autograd.graph.save_on_cpu(pin_memory=True):
+                    logits = model(images)
+                    loss = criterion(logits, masks)
+            else:
+                logits = model(images)
+                loss = criterion(logits, masks)
         scaler.scale(loss).backward()
         scaler.step(optimizer)
         scaler.update()
