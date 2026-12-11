@@ -18,11 +18,16 @@ class SpikingDoubleConv(nn.Module):
     def init_mem(self):
         return (self.lif1.init_leaky(), self.lif2.init_leaky())
 
-    def forward(self, x, mem1, mem2):
+    def _forward(self, x, mem1, mem2):
         spk1, mem1 = self.lif1(self.bn1(self.conv1(x)), mem1)
         spk2, mem2 = self.lif2(self.bn2(self.conv2(spk1)), mem2)
 
         return (spk2, mem1, mem2)
+
+    def forward(self, x, mem1, mem2):
+        if self.training and x.shape[-1] >= 256:
+            return checkpoint(self._forward, x, mem1, mem2, use_reentrant=False)
+        return self._forward(x, mem1, mem2)
 
 class SpikingConvTranspose(nn.Module):
     def __init__(self, in_ch, out_ch, kernel_size=2, stride=2, beta=0.9, slope=25, norm='gn'):
@@ -34,10 +39,15 @@ class SpikingConvTranspose(nn.Module):
     def init_mem(self):
         return self.lif.init_leaky()
 
-    def forward(self, x, mem):
+    def _forward(self, x, mem):
         spk, mem = self.lif(self.norm(self.upconv(x)), mem)
 
         return (spk, mem)
+
+    def forward(self, x, mem):
+        if self.training and x.shape[-1] >= 128:
+            return checkpoint(self._forward, x, mem, use_reentrant=False)
+        return self._forward(x, mem)
 
 
 class SpikingUNet(nn.Module):
