@@ -45,32 +45,31 @@ def overfit_one_batch(model, loader, criterion, optimizer, metrics, device, step
 
 def train_one_epoch(model, loader, criterion, optimizer, metrics, device):
     model.train()
-    metrics.reset()
     total_loss = 0.0
     use_cuda = (device.type == "cuda")
     amp_dtype = torch.bfloat16 if (use_cuda and torch.cuda.is_bf16_supported()) else torch.float16 # optimization for L4/T4 gpus
     scaler = torch.amp.GradScaler("cuda", enabled=(use_cuda and amp_dtype == torch.float16))
+    is_snn = isinstance(model, SpikingUNet)
 
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
 
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
         with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_cuda):
-            if use_cuda and isinstance(model, SpikingUNet):
-                with torch.autograd.graph.save_on_cpu(pin_memory=True):
-                    logits = model(images)
-                    loss = criterion(logits, masks)
-            else:
-                logits = model(images)
-                loss = criterion(logits, masks)
+            logits = model(images)
+            loss = criterion(logits, masks)
+        if is_snn:
+            for mod in model.modules():
+                if isinstance(mod, snn.Leaky):
+                    mod.reset = None
         scaler.scale(loss).backward()
         scaler.step(optimizer)
         scaler.update()
 
         total_loss += loss.item()
-        metrics.update(logits, masks)
+        del logits, loss
 
-    return total_loss / len(loader), metrics.compute()
+    return total_loss / len(loader), {"mIoU": None}
 
 def evaluate(model, loader, criterion, metrics, device):
     model.eval()
@@ -187,6 +186,7 @@ def main():
                 "lr": args.lr,
                 "T": args.T if args.model in ("spiking_unet", "spiking-unet") else None,
                 "norm": args.norm if args.model in ("spiking_unet", "spiking-unet") else None,
+                "full_sop": args.full_sop if args.model in ("spiking_unet", "spiking-unet") else None,
             },
             "probe_indices": probe_indices,
             "epochs": [],
