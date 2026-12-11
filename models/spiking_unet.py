@@ -1,6 +1,7 @@
 import torch 
 import torch.nn as nn
 import snntorch as snn
+from torch.utils.checkpoint import checkpoint
 from snntorch import surrogate
 
 class SpikingDoubleConv(nn.Module):
@@ -93,35 +94,51 @@ class SpikingUNet(nn.Module):
         m_u2 = self.up2.init_mem() if self.full_sop == True else None
         m_u1 = self.up1.init_mem() if self.full_sop == True else None
 
+        def step(x_in, *s):
+            e1a, e1b, e2a, e2b, e3a, e3b, e4a, e4b, ba, bb, d4a, d4b, d3a, d3b, d2a, d2b, d1a, d1b = s[:18]
+            u4m, u3m, u2m, u1m = s[18:] if self.full_sop else (None, None, None, None)
+
+            e1, e1a, e1b = self.enc1(x_in, e1a, e1b)
+            e2, e2a, e2b = self.enc2(self.pool(e1), e2a, e2b)
+            e3, e3a, e3b = self.enc3(self.pool(e2), e3a, e3b)
+            e4, e4a, e4b = self.enc4(self.pool(e3), e4a, e4b)
+
+            b, ba, bb = self.bottleneck(self.pool(e4), ba, bb)
+
+            u4, u4m = self._up(self.up4, b, u4m)
+            u4 = torch.concat([u4, e4], dim=1)
+            d4, d4a, d4b = self.dec4(u4, d4a, d4b)
+
+            u3, u3m = self._up(self.up3, d4, u3m)
+            u3 = torch.concat([u3, e3], dim=1)
+            d3, d3a, d3b = self.dec3(u3, d3a, d3b)
+
+            u2, u2m = self._up(self.up2, d3, u2m)
+            u2 = torch.concat([u2, e2], dim=1)
+            d2, d2a, d2b = self.dec2(u2, d2a, d2b)
+
+            u1, u1m = self._up(self.up1, d2, u1m)
+            u1 = torch.concat([u1, e1], dim=1)
+            d1, d1a, d1b = self.dec1(u1, d1a, d1b)
+
+            out_s = (e1a, e1b, e2a, e2b, e3a, e3b, e4a, e4b, ba, bb, d4a, d4b, d3a, d3b, d2a, d2b, d1a, d1b)
+            if self.full_sop:
+                out_s = out_s + (u4m, u3m, u2m, u1m)
+
+            return (self.head(d1), *out_s)
+
+        states = [*m_e1, *m_e2, *m_e3, *m_e4, *m_b, *m_d4, *m_d3, *m_d2, *m_d1]
+        if self.full_sop:
+            states += [m_u4, m_u3, m_u2, m_u1]
+
         logits_rec = []
 
         for t in range(self.T):
-            # encoder
-            e1, *m_e1 = self.enc1(x, *m_e1)
-            e2, *m_e2 = self.enc2(self.pool(e1), *m_e2)
-            e3, *m_e3 = self.enc3(self.pool(e2), *m_e3)
-            e4, *m_e4 = self.enc4(self.pool(e3), *m_e4)
-
-            # bottleneck
-            b, *m_b = self.bottleneck(self.pool(e4), *m_b)
-
-            # decoder
-            u4, m_u4 = self._up(self.up4, b, m_u4)
-            u4 = torch.cat([u4, e4], dim=1)
-            d4, *m_d4 = self.dec4(u4, *m_d4)
-
-            u3, m_u3 = self._up(self.up3, d4, m_u3)
-            u3 = torch.cat([u3, e3], dim=1)
-            d3, *m_d3 = self.dec3(u3, *m_d3)
-
-            u2, m_u2 = self._up(self.up2, d3, m_u2)
-            u2 = torch.cat([u2, e2], dim=1)
-            d2, *m_d2 = self.dec2(u2, *m_d2)
-
-            u1, m_u1 = self._up(self.up1, d2, m_u1)
-            u1 = torch.cat([u1, e1], dim=1)
-            d1, *m_d1 = self.dec1(u1, *m_d1)  
-
-            logits_rec.append(self.head(d1))
+            if self.training:
+                out, *states = checkpoint(step, x, *states, use_reentrant=False)
+            else:
+                out, *states = step(x, *states)
+            
+            logits_rec.append(out)
 
         return torch.stack(logits_rec, dim=0).mean(dim=0)
