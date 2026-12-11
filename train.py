@@ -120,6 +120,7 @@ def main():
     parser.add_argument("--T", type=int, default=4)
     parser.add_argument("--norm", type=str, default="gn")
     parser.add_argument("--full-sop", action="store_true")
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
     device = get_device()
@@ -157,6 +158,7 @@ def main():
     else:
         ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}.pt")
     ckpt_base = os.path.splitext(ckpt_path)[0]
+    last_ckpt_path = ckpt_base + "_last.pt"
     history_path = ckpt_base + "_history.json"
     probe_path = ckpt_base + "_probe.npz"
 
@@ -194,8 +196,46 @@ def main():
         }
 
         best_score = -1.0
+        start_epoch = 1
+
+        if args.resume:
+            if os.path.exists(last_ckpt_path):
+                state = torch.load(last_ckpt_path, map_location=device, weights_only=False)
+                model.load_state_dict(state["model"])
+                optimizer.load_state_dict(state["optimizer"])
+                scheduler.load_state_dict(state["scheduler"])
+                best_score = float(state.get("best_score", -1.0))
+                start_epoch = int(state["epoch"]) + 1
+                if os.path.exists(history_path):
+                    with open(history_path) as f:
+                        saved_hist = json.load(f)
+                    history["epochs"] = saved_hist.get("epochs", [])[: state["epoch"]]
+                if os.path.exists(probe_path):
+                    probe_npz = np.load(probe_path)
+                    probe_preds_epochs = list(probe_npz["preds"][: state["epoch"]])
+                print(f"[Resume] Loaded {last_ckpt_path} (epoch {state['epoch']}, best Val mIoU {best_score*100:.2f}%). Continuing from epoch {start_epoch}.")
+            elif os.path.exists(ckpt_path) and os.path.exists(history_path):
+                with open(history_path) as f:
+                    saved_hist = json.load(f)
+                eps = saved_hist.get("epochs", [])
+                if eps:
+                    best_ep = max(eps, key=lambda e: e["val_mIoU"])
+                    best_score = float(best_ep["val_mIoU"])
+                    resumed_ep = int(best_ep["epoch"])
+                    model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
+                    for _ in range(resumed_ep):
+                        scheduler.step()
+                    history["epochs"] = eps[:resumed_ep]
+                    if os.path.exists(probe_path):
+                        probe_npz = np.load(probe_path)
+                        probe_preds_epochs = list(probe_npz["preds"][:resumed_ep])
+                    start_epoch = resumed_ep + 1
+                    print(f"[Resume] Loaded best weights from {ckpt_path} (best epoch {resumed_ep}, Val mIoU {best_score*100:.2f}%). Continuing from epoch {start_epoch}.")
+            else:
+                print(f"[Resume] No existing checkpoint found at {last_ckpt_path}; starting from epoch 1.")
+
         print("Training started.")
-        for epoch in range(1, args.epochs + 1):
+        for epoch in range(start_epoch, args.epochs + 1):
             train_loss, train_stats = train_one_epoch(
                 model, train_loader, criterion, optimizer, metrics, device
             )
@@ -239,6 +279,17 @@ def main():
             if val_stats["mIoU"] > best_score:
                 best_score = val_stats["mIoU"]
                 torch.save(model.state_dict(), ckpt_path)
+
+            torch.save(
+                {
+                    "epoch": epoch,
+                    "model": model.state_dict(),
+                    "optimizer": optimizer.state_dict(),
+                    "scheduler": scheduler.state_dict(),
+                    "best_score": best_score,
+                },
+                last_ckpt_path,
+            )
 
 
         model.load_state_dict(torch.load(ckpt_path, map_location=device, weights_only=True))
