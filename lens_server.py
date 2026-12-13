@@ -155,7 +155,7 @@ class SpikeNavLensEngine:
 
         for dirpath, _, filenames in os.walk(ckpt_root):
             for fn in sorted(filenames):
-                if not fn.endswith(".pt") or fn == "base_unet.pt":
+                if not fn.endswith(".pt") or fn == "base_unet.pt" or fn.endswith("_last.pt"):
                     continue
                 full_path = os.path.join(dirpath, fn)
                 rel = os.path.relpath(full_path, ckpt_root)
@@ -165,16 +165,19 @@ class SpikeNavLensEngine:
                 if "segformer" in low:
                     arch = "segformer"
                     T = None
+                    full_sop = False
                     norm = None
                 elif "spiking" in low:
                     arch = "spiking_unet"
                     m = re.search(r"_t(\d+)", low)
                     T = int(m.group(1)) if m else 4
+                    full_sop = "fullsop" in low
                     sd = torch.load(full_path, map_location="cpu", weights_only=True)
                     norm = "bn" if any("running_mean" in k for k in sd.keys()) else "gn"
                 else:
                     arch = "unet"
                     T = None
+                    full_sop = False
                     norm = "bn"
 
                 stem = os.path.splitext(full_path)[0]
@@ -187,6 +190,7 @@ class SpikeNavLensEngine:
                     "arch": arch,
                     "img_size": img_size,
                     "T": T,
+                    "full_sop": full_sop,
                     "norm": norm,
                     "has_history": os.path.exists(hist_path),
                     "history_path": hist_path,
@@ -209,7 +213,7 @@ class SpikeNavLensEngine:
         if info["arch"] == "segformer":
             model = SegFormerB0(num_classes=4)
         elif info["arch"] == "spiking_unet":
-            model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=info["T"], norm=info["norm"])
+            model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=info["T"], norm=info["norm"], full_sop=info.get("full_sop", False))
         else:
             model = UNet(in_channels=1, num_classes=4, base=16)
         sd = torch.load(info["path"], map_location=self.device, weights_only=True)
