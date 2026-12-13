@@ -13,6 +13,7 @@ from utils.metrics import SegmentationMetrics
 from models.unet import UNet
 from models.segformer import SegFormerB0
 from models.spiking_unet import SpikingUNet
+from models.spiking_resenc_unet import SpikingResEncUNet
 from utils.loss import CombinedLoss
 
 def get_device():
@@ -49,7 +50,7 @@ def train_one_epoch(model, loader, criterion, optimizer, metrics, device):
     use_cuda = (device.type == "cuda")
     amp_dtype = torch.bfloat16 if (use_cuda and torch.cuda.is_bf16_supported()) else torch.float16 # optimization for L4/T4 gpus
     scaler = torch.amp.GradScaler("cuda", enabled=(use_cuda and amp_dtype == torch.float16))
-    is_snn = isinstance(model, SpikingUNet)
+    is_snn = isinstance(model, (SpikingUNet, SpikingResEncUNet)) or isinstance(model, SpikingResEncUNet)
 
     for images, masks in loader:
         images, masks = images.to(device), masks.to(device)
@@ -134,9 +135,15 @@ def main():
         model = SegFormerB0(num_classes=4).to(device)
     elif args.model == "unet":
         model = UNet(in_channels=1, num_classes=4, base=16).to(device)
-    else:
+    elif args.model == "spiking-unet" or args.model == "spiking_unet":
         model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm=args.norm, full_sop=args.full_sop).to(device)
+    elif args.model in ("spiking_resenc_unet", "spiking-resenc-unet"):
+        model = SpikingResEncUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm=args.norm).to(device)
+    else:
+        raise ValueError(f"Model not found: {args.model}")
+
     print(f"Model loaded: {model}")
+    
 
     criterion = CombinedLoss(ce_weight=0.5, sd_weight=0.5, ignore_index=255)
     print(f"Criterion init: {criterion}")
@@ -151,8 +158,9 @@ def main():
     metrics = SegmentationMetrics()
     print(f"Metrics init: {metrics}")
 
+    SNN_MODELS = ("spiking_unet", "spiking-unet", "spiking_resenc_unet", "spiking-resenc-unet")
     os.makedirs(args.save_dir, exist_ok=True)
-    if args.model in ("spiking_unet", "spiking-unet"):
+    if args.model in SNN_MODELS:
         fullsop = "fullsop" if args.full_sop else ""
         ckpt_path = os.path.join(args.save_dir, f"best_{args.model}_{args.img_size}_T{args.T}_{args.norm}_{fullsop}.pt")
     else:
@@ -186,9 +194,9 @@ def main():
                 "epochs": args.epochs,
                 "batch_size": args.batch_size,
                 "lr": args.lr,
-                "T": args.T if args.model in ("spiking_unet", "spiking-unet") else None,
-                "norm": args.norm if args.model in ("spiking_unet", "spiking-unet") else None,
-                "full_sop": args.full_sop if args.model in ("spiking_unet", "spiking-unet") else None,
+                "T": args.T if args.model in SNN_MODELS else None,
+                "norm": args.norm if args.model in SNN_MODELS else None,
+                "full_sop": (True if "resenc" in args.model else args.full_sop) if args.model in SNN_MODELS else None,
             },
             "probe_indices": probe_indices,
             "epochs": [],

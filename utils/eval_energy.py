@@ -7,6 +7,7 @@ from utils.dataset import AI4MarsDataset
 from models.unet import UNet
 from models.segformer import SegFormerB0
 from models.spiking_unet import SpikingUNet
+from models.spiking_resenc_unet import SpikingResEncUNet
 
 SEGFORMER_ATTN_MACS = 2 * 2 * (128**2 * 256 * 32 + 64**2 * 256 * 64 + 32**2 * 256 * 160 + 16**2 * 256 * 256)
 
@@ -33,7 +34,7 @@ def measure_model(model, x, is_snn=False, full_sop=False):
 
             if not is_snn:
                 totals["macs"] += layer_macs
-            elif name == "enc1.conv1":
+            elif name in ("enc1.conv1", "enc1.shortcut.0"):
                 if name not in seen:
                     totals["macs"] += layer_macs
                 seen.add(name)
@@ -71,23 +72,23 @@ def main():
     test_ds = AI4MarsDataset(["data/raw/test_min3-00000-of-00001.parquet"])
     samples = [test_ds[i][0].unsqueeze(0).to(device) for i in range(20)]
 
-    # (name, model, checkpoint path, is_snn)
+    # (name, model, checkpoint path, is_snn, full_sop)
     configs = [
-        ("E01 UNet",        UNet(1, 4, 16),                      "checkpoints/e01_best_unet.pt",            False),
-        ("E02 SegFormer",   SegFormerB0(4),                      "checkpoints/best_segformer.pt",           False),
-        ("E03 SNN (T=1)",   SpikingUNet(1, 4, 16, T=1, norm="bn"), "checkpoints/snn/best_spiking-unet_T1.pt", True),
-        ("E04 SNN (T=2)",   SpikingUNet(1, 4, 16, T=2),          "checkpoints/snn/best_spiking-unet_T2.pt", True),
-        ("E05 SNN (T=4)",   SpikingUNet(1, 4, 16, T=4),          "checkpoints/snn/best_spiking-unet_T4.pt", True),
-        ("E06 SNN (T=8)",   SpikingUNet(1, 4, 16, T=8),          "checkpoints/snn/best_spiking-unet_T8.pt", True),
+        ("E01 UNet",        UNet(1, 4, 16),                      "checkpoints/e01_best_unet.pt",            False, False),
+        ("E02 SegFormer",   SegFormerB0(4),                      "checkpoints/best_segformer.pt",           False, False),
+        ("E03 SNN (T=1)",   SpikingUNet(1, 4, 16, T=1, norm="bn"), "checkpoints/snn/best_spiking-unet_T1.pt", True,  False),
+        ("E04 SNN (T=2)",   SpikingUNet(1, 4, 16, T=2),          "checkpoints/snn/best_spiking-unet_T2.pt", True,  False),
+        ("E05 SNN (T=4)",   SpikingUNet(1, 4, 16, T=4),          "checkpoints/snn/best_spiking-unet_T4.pt", True,  False),
+        ("E06 SNN (T=8)",   SpikingUNet(1, 4, 16, T=8),          "checkpoints/snn/best_spiking-unet_T8.pt", True,  False),
     ]
 
-    for label, model, ckpt, is_snn in configs:
+    for label, model, ckpt, is_snn, full_sop in configs:
         model = model.to(device)
         model.load_state_dict(torch.load(ckpt, map_location=device, weights_only=True))
         model.eval()
 
         if is_snn:
-            runs = [measure_model(model, x, is_snn=True) for x in samples]
+            runs = [measure_model(model, x, is_snn=True, full_sop=full_sop) for x in samples]
             macs = sum(r["macs"] for r in runs) / len(runs)
             sops = sum(r["sops"] for r in runs) / len(runs)
         else:
