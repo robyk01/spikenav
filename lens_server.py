@@ -12,6 +12,7 @@ import torch.nn as nn
 from PIL import Image
 
 from models.segformer import SegFormerB0
+from models.spiking_resenc_unet import SpikingResEncUNet
 from models.spiking_unet import SpikingUNet
 from models.unet import UNet
 from train import get_device
@@ -168,10 +169,10 @@ class SpikeNavLensEngine:
                     full_sop = False
                     norm = None
                 elif "spiking" in low:
-                    arch = "spiking_unet"
+                    arch = "spiking_resenc_unet" if "resenc" in low else "spiking_unet"
                     m = re.search(r"_t(\d+)", low)
                     T = int(m.group(1)) if m else 4
-                    full_sop = "fullsop" in low
+                    full_sop = True if arch == "spiking_resenc_unet" else ("fullsop" in low)
                     sd = torch.load(full_path, map_location="cpu", weights_only=True)
                     norm = "bn" if any("running_mean" in k for k in sd.keys()) else "gn"
                 else:
@@ -202,6 +203,8 @@ class SpikeNavLensEngine:
     def _format_label(rel, arch, img_size, T, norm):
         if arch == "segformer":
             return f"SegFormer-B0 ({img_size}px) [{rel}]"
+        if arch == "spiking_resenc_unet":
+            return f"Spiking ResEnc U-Net T={T} {norm.upper()} ({img_size}px) [{rel}]"
         if arch == "spiking_unet":
             return f"Spiking U-Net T={T} {norm.upper()} ({img_size}px) [{rel}]"
         return f"U-Net ({img_size}px) [{rel}]"
@@ -212,6 +215,8 @@ class SpikeNavLensEngine:
         info = self.models[model_id]
         if info["arch"] == "segformer":
             model = SegFormerB0(num_classes=4)
+        elif info["arch"] == "spiking_resenc_unet":
+            model = SpikingResEncUNet(in_channels=1, num_classes=4, base=16, T=info["T"], norm=info["norm"])
         elif info["arch"] == "spiking_unet":
             model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=info["T"], norm=info["norm"], full_sop=info.get("full_sop", False))
         else:
@@ -264,8 +269,13 @@ class SpikeNavLensEngine:
                 acts[name] = t.detach().cpu()
             hooks.append(mod.register_forward_hook(fn))
 
-        if info["arch"] == "spiking_unet":
-            for stage in ["enc1", "enc2", "enc3", "enc4", "bottleneck", "dec4", "dec3", "dec2", "dec1"]:
+        if info["arch"] in ("spiking_unet", "spiking_resenc_unet"):
+            stages = (
+                ["enc1", "enc2", "enc3b", "enc4b", "bb", "dec4", "dec3", "dec2", "dec1"]
+                if info["arch"] == "spiking_resenc_unet"
+                else ["enc1", "enc2", "enc3", "enc4", "bottleneck", "dec4", "dec3", "dec2", "dec1"]
+            )
+            for stage in stages:
                 reg_act(stage, getattr(model, stage))
             def lif_hook(_m, _inp, out):
                 snn_spks.append(out[0].detach().cpu())
@@ -323,7 +333,7 @@ class SpikeNavLensEngine:
         frame_miou = round(float(np.mean(ious)), 2) if ious else 0.0
 
         # Filters & Stage activation previews
-        if info["arch"] == "spiking_unet":
+        if info["arch"] in ("spiking_unet", "spiking_resenc_unet"):
             filt_w = model.enc1.conv1.weight
         elif info["arch"] == "unet":
             filt_w = model.enc1.net[0].weight
