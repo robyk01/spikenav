@@ -14,6 +14,7 @@ from models.unet import UNet
 from models.segformer import SegFormerB0
 from models.spiking_unet import SpikingUNet
 from models.spiking_resenc_unet import SpikingResEncUNet
+from models.resenc_unet import ResEncUNet
 from utils.loss import CombinedLoss
 
 def get_device():
@@ -139,6 +140,8 @@ def main():
         model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm=args.norm, full_sop=args.full_sop).to(device)
     elif args.model in ("spiking_resenc_unet", "spiking-resenc-unet"):
         model = SpikingResEncUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm=args.norm).to(device)
+    elif args.model in ("resenc_unet", "resenc-unet"):
+        model = ResEncUNet(in_channels=1, num_classes=4, base=16, norm=args.norm).to(device)
     else:
         raise ValueError(f"Model not found: {args.model}")
 
