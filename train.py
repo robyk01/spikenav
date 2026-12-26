@@ -12,6 +12,7 @@ from utils.dataset import get_dataloaders
 from utils.metrics import SegmentationMetrics
 from models.unet import UNet
 from models.segformer import SegFormerB0
+from models.convnextv2 import ConvNextV2
 from models.spiking_unet import SpikingUNet
 from models.spiking_resenc_unet import SpikingResEncUNet
 from models.resenc_unet import ResEncUNet
@@ -134,6 +135,8 @@ def main():
 
     if args.model == "segformer":
         model = SegFormerB0(num_classes=4).to(device)
+    elif args.model == "convnextv2":
+        model = ConvNextV2(num_classes=4, embed_dim=256).to(device)
     elif args.model == "unet":
         model = UNet(in_channels=1, num_classes=4, base=16).to(device)
     elif args.model == "spiking-unet" or args.model == "spiking_unet":

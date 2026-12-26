@@ -29,6 +29,7 @@
 | `E05c` | Spiking U-Net (Full-SOP) | SNN | 4 | 1.94 | 0.038 MAC + 9.624 SOP | 8.84 | 61.60 | 13.04 | 89.46 | 76.77 | 80.17 | 0.00 | 19.42% | Colab L4, 13 shards, `GroupNorm(8)`, `full_sop=True`, `12 ep` (resumed ep 6–12), `bs=8`, `lr=1e-3` (Val mIoU `57.94%`, Test Loss `0.3367`; `best_spiking_unet_512_T4_gn_fullsop.pt`) |
 | `E06` | Spiking U-Net | SNN | 8 | 1.94 | 19.37 MAC + 17.04 SOP | 104.41 | 61.50 | 20.40 | 83.61 | 82.92 | 70.23 | 9.23 | 21.32% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 57.79%), `bs=8`, `lr=1e-3` (`best_spiking-unet_T8.pt`; slower BPTT convergence under fixed 12 ep; idealized all-SOP upsample: 32.90 mJ) |
 | `E07` | Spiking ResEnc U-Net | SNN | 4 | 3.36 | 0.042 MAC + 12.714 SOP | 11.64 | 70.49 | 9.35 | 89.09 | 84.66 | 81.33 | 26.89 | 21.12% | Colab L4, 13 shards, `GroupNorm(8)`, Full-SOP (`Upsample` + single Conv), `12 ep`, `lr=1e-3` (Val mIoU `67.93%`, Test Loss `0.3009`; `checkpoints/snn/res enc/best_spiking_resenc_unet_512_T4_gn_.pt`) |
+| `E08` | ResEnc U-Net | CNN | — | 3.36 | 15.292 MAC | 70.35 | 78.62 | 3.14 | 96.54 | 92.63 | 94.19 | 31.13 | N/A | Colab L4, 13 shards, `GroupNorm(8)`, matched ANN twin to `E07`, `12 ep`, `bs=16`, `lr=1e-3` (Val mIoU `74.72%`, Test Loss `0.1716`; `best_resenc_unet_512.pt`) |
 
 ---
 
