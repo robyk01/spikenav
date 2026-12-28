@@ -6,8 +6,9 @@ import torch
 from train import get_device
 from utils.dataset import AI4MarsDataset
 from infer import pick_samples, load_inv, make_overlay
-from models.unet import UNet
+from models.resenc_unet import ResEncUNet
 from models.spiking_unet import SpikingUNet
+from models.spiking_resenc_unet import SpikingResEncUNet
 
 plt.rcParams.update({
     "font.family": "sans-serif",
@@ -82,41 +83,41 @@ def main():
     gt = mask_t.numpy()
 
     # Load models
-    snn_t4 = SpikingUNet(1, 4, 16, T=4).to(device)
-    snn_t4.load_state_dict(torch.load("checkpoints/snn/best_spiking-unet_T4.pt", map_location=device, weights_only=True))
+    snn_t4 = SpikingResEncUNet(1, 4, 16, T=4, norm="gn").to(device)
+    snn_t4.load_state_dict(torch.load("checkpoints/snn/res enc/best_spiking_resenc_unet_512_T4_gn_.pt", map_location=device, weights_only=True))
     snn_t4.eval()
 
     snn_t1 = SpikingUNet(1, 4, 16, T=1, norm="bn").to(device)
-    snn_t1.load_state_dict(torch.load("checkpoints/snn/best_spiking-unet_T1.pt", map_location=device, weights_only=True))
+    snn_t1.load_state_dict(torch.load("checkpoints/snn/T1/best_spiking-unet_T1_bn.pt", map_location=device, weights_only=True))
     snn_t1.eval()
 
-    unet = UNet(1, 4, 16).to(device)
-    unet.load_state_dict(torch.load("checkpoints/e01_best_unet.pt", map_location=device, weights_only=True))
-    unet.eval()
+    resenc = ResEncUNet(1, 4, 16, norm="gn").to(device)
+    resenc.load_state_dict(torch.load("checkpoints/cnn/resenc/best_resenc_unet_512.pt", map_location=device, weights_only=True))
+    resenc.eval()
 
     spks4, mems4, logits4 = capture_snn_traces(snn_t4, x)
     spks1, _, _ = capture_snn_traces(snn_t1, x)
-    unet_enc1 = capture_unet_enc1(unet, x)[0]  # (16, 512, 512)
+    ann_enc1 = capture_unet_enc1(resenc, x)[0]  # (16, 512, 512)
 
     c4 = pick_best_channel(spks4)
     c1 = pick_best_channel(spks1)
-    # Pick highest-contrast U-Net enc1 channel for fair 32-bit comparison
-    cu = int(torch.argmax(unet_enc1.view(16, -1).std(dim=1)).item())
+    # Pick highest-contrast ResEncU-Net first-stage channel for fair 32-bit comparison
+    cu = int(torch.argmax(ann_enc1.view(16, -1).std(dim=1)).item())
 
     fig, axes = plt.subplots(3, 5, figsize=(15.5, 9.6), dpi=250)
     fig.suptitle(
-        "SpikeNav X-Ray: Inside Spiking U-Net (T=4) on an AI4Mars Big Rock Hazard Frame",
+        "SpikeNav X-Ray: Inside Full-SOP SpikingResEncU-Net (T=4) on an AI4Mars Big Rock Hazard Frame",
         fontsize=13.5, fontweight="bold", color="#1E3A5F", y=0.985
     )
 
     # Row 1: Sparsity — Binary Spikes S[t] across t = 1..4
     axes[0, 0].imshow(gray, cmap="gray")
-    axes[0, 0].set_title("Navcam Input (512×512)", fontsize=9.5, fontweight="bold", color="#1E3A5F")
+    axes[0, 0].set_title("NavCam Input (512×512)", fontsize=9.5, fontweight="bold", color="#1E3A5F")
     for t in range(4):
         s_map = spks4[t][0, c4].numpy()
         r_pct = s_map.mean() * 100.0
         axes[0, t + 1].imshow(s_map, cmap="inferno", vmin=0, vmax=1)
-        axes[0, t + 1].set_title(f"enc1 Spike S[t={t+1}] ({r_pct:.1f}% active)", fontsize=9.2, fontweight="bold", color="#B84A27")
+        axes[0, t + 1].set_title(f"Spike S[t={t+1}] ({r_pct:.1f}% active)", fontsize=9.2, fontweight="bold", color="#B84A27")
 
     # Row 2: Membrane Potential V[t] & Bit-Precision Progression
     v1 = mems4[0][0, c4].numpy()
@@ -135,13 +136,13 @@ def main():
     axes[1, 3].imshow(avg_s4, cmap="magma", vmin=0, vmax=1)
     axes[1, 3].set_title("SNN T=4 avg S (5 levels)", fontsize=9.2, fontweight="bold", color="#B84A27")
 
-    u_map = unet_enc1[cu].numpy()
+    u_map = ann_enc1[cu].numpy()
     axes[1, 4].imshow(u_map, cmap="magma", vmin=0, vmax=np.percentile(u_map, 99))
-    axes[1, 4].set_title("U-Net ReLU (32-bit float)", fontsize=9.2, fontweight="bold", color="#10B981")
+    axes[1, 4].set_title("ResEncU-Net ReLU (32-bit)", fontsize=9.2, fontweight="bold", color="#10B981")
 
     # Row 3: Multi-Step Prediction Sharpening (t=1 -> t=1..4)
     axes[2, 0].imshow(make_overlay(gray, gt))
-    axes[2, 0].set_title("Ground Truth (min3)", fontsize=9.5, fontweight="bold", color="#1E3A5F")
+    axes[2, 0].set_title("Ground Truth", fontsize=9.5, fontweight="bold", color="#1E3A5F")
 
     for t in range(4):
         cum_logits = torch.stack(logits4[: t + 1], dim=0).mean(dim=0)  # (1, 4, 512, 512)
@@ -159,6 +160,8 @@ def main():
     os.makedirs("data/preview", exist_ok=True)
     out_path = "data/preview/snn_xray.png"
     fig.savefig(out_path, dpi=250, bbox_inches="tight")
+    if os.path.isdir("paper/figures"):
+        fig.savefig("paper/figures/snn_xray.png", dpi=250, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved {out_path} (sample_idx={sample_idx}, ch_t4={c4}, ch_t1={c1}, ch_unet={cu})")
 

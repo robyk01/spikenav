@@ -4,16 +4,22 @@ import numpy as np
 import matplotlib.pyplot as plt
 import torch
 
+import os
 import io
 import pyarrow.parquet as pq
 from PIL import Image
+from matplotlib.patches import Patch
 
 from utils.dataset import get_dataloaders
 from train import get_device
 from models.unet import UNet
+from models.resenc_unet import ResEncUNet
 from models.segformer import SegFormerB0
+from models.convnextv2 import ConvNextV2
 from models.spiking_unet import SpikingUNet
+from models.spiking_resenc_unet import SpikingResEncUNet
 
+CLASS_NAMES = ["Soil", "Bedrock", "Sand", "Big Rock"]
 PALETTE = {
     0: [160, 110, 70],   # Soil (brown)
     1: [90, 120, 170],   # Bedrock (blue-gray)
@@ -87,36 +93,43 @@ def navcam_gt_model(image, mask, preds, model, invalids):
 
     return fig, axes
 
-def models(image, mask, preds_unet, preds_segformer, preds_spiking, invalids):
-    """Compares the ground truth with every model in 4 subplots."""
-    fig, axes = plt.subplots(len(image), 4, figsize=(12, 4 * len(image)))
-    for i in range(len(image)):
+def models_grid(image, mask, preds_dict, invalids):
+    """Compare NavCam Input, Ground Truth, and all benchmark models in a tight grid."""
+    col_names = ["NavCam Input", "Ground Truth"] + list(preds_dict.keys())
+    n_rows = len(image)
+    n_cols = len(col_names)
+    fig, axes = plt.subplots(
+        n_rows, n_cols,
+        figsize=(2.05 * n_cols, 2.08 * n_rows + 0.45),
+        gridspec_kw={"wspace": 0.03, "hspace": 0.04},
+    )
+    if n_rows == 1:
+        axes = np.expand_dims(axes, axis=0)
+
+    for i in range(n_rows):
         gray = (image[i, 0].numpy() * 255).astype(np.uint8)
         gt = mask[i].numpy()
 
-        pred_unet = preds_unet[i]
-        pred_segformer = preds_segformer[i]
-        pred_spiking = preds_spiking[i]
+        axes[i, 0].imshow(gray, cmap="gray")
+        axes[i, 1].imshow(make_overlay(gray, gt))
+        for col_idx, (mname, mpreds) in enumerate(preds_dict.items(), start=2):
+            pred = np.where(invalids[i], 255, mpreds[i])
+            axes[i, col_idx].imshow(make_overlay(gray, pred))
 
-        # masking images with 255 where pixel is rover hardware or >30m sky (make overlay hides 255 anyway)
-        pred_unet = np.where(invalids[i], 255, pred_unet)
-        pred_segformer = np.where(invalids[i], 255, pred_segformer)
-        pred_spiking = np.where(invalids[i], 255, pred_spiking)
-
-        axes[i, 0].imshow(make_overlay(gray, gt))
-        axes[i, 0].set_title("GT")
-
-        axes[i, 1].imshow(make_overlay(gray, pred_unet))
-        axes[i, 1].set_title("UNet")
-
-        axes[i, 2].imshow(make_overlay(gray, pred_segformer))
-        axes[i, 2].set_title("Segformer")
-
-        axes[i, 3].imshow(make_overlay(gray, pred_spiking))
-        axes[i, 3].set_title("Spiking-UNet")
-        for j in range(4):
+        for j in range(n_cols):
             axes[i, j].axis("off")
+            if i == 0:
+                axes[i, j].set_title(col_names[j], fontsize=9.5, fontweight="bold", pad=5)
 
+    handles = [
+        Patch(facecolor=np.array(PALETTE[c]) / 255.0, edgecolor="#333333", linewidth=0.5, label=CLASS_NAMES[c])
+        for c in range(4)
+    ]
+    fig.legend(
+        handles=handles, loc="lower center", ncol=4, frameon=False,
+        fontsize=9, bbox_to_anchor=(0.5, 0.005),
+    )
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.94, bottom=0.06, wspace=0.03, hspace=0.04)
     return fig, axes
 
 
@@ -135,61 +148,70 @@ def main():
         train_paths, test_paths, batch_size=4
     )
 
-    unet = UNet(in_channels=1, num_classes=4, base=16).to(device)
-    segformer = SegFormerB0(num_classes=4).to(device)
-    spiking_unet = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T).to(device)
-
-    if args.model == "unet":
-        model = unet
-        model.load_state_dict(torch.load("checkpoints/e01_best_unet.pt", map_location=device, weights_only=True))
-        save_path = f"data/preview/infer_{args.model}.png"
-    elif args.model == "segformer":
-        model = segformer
-        model.load_state_dict(torch.load("checkpoints/best_segformer.pt", map_location=device, weights_only=True))
-        save_path = f"data/preview/infer_{args.model}.png"
-    else:
-        model = spiking_unet
-        model.load_state_dict(torch.load(f"checkpoints/snn/best_spiking-unet_T{args.T}.pt", map_location=device, weights_only=True))
-        save_path = f"data/preview/infer_{args.model}_T{args.T}.png"
-
-    if args.mode == "models":
-        save_path = "data/preview/infer_models.png"
-        unet.load_state_dict(torch.load("checkpoints/e01_best_unet.pt", map_location=device, weights_only=True))
-        segformer.load_state_dict(torch.load("checkpoints/best_segformer.pt", map_location=device, weights_only=True))
-        spiking_unet.load_state_dict(torch.load(f"checkpoints/snn/best_spiking-unet_T{args.T}.pt", map_location=device, weights_only=True))
-
-        unet.eval()
-        segformer.eval()
-        spiking_unet.eval()
-    else:
-        model.eval()
-
-    indices = pick_samples(test_loader.dataset, k = 4)
+    indices = pick_samples(test_loader.dataset, k=4)
     image = torch.stack([test_loader.dataset[i][0] for i in indices])
     mask = torch.stack([test_loader.dataset[i][1] for i in indices])
     invalids = load_inv(test_paths[0], indices)
 
+    os.makedirs("data/preview", exist_ok=True)
+
     with torch.no_grad():
         if args.mode == "navcam_gt_model":
-            logits = model(image.to(device))
-            preds = logits.argmax(dim=1).cpu().numpy()
+            if args.model == "unet":
+                model = UNet(in_channels=1, num_classes=4, base=16).to(device)
+                ckpt = "checkpoints/cnn/e01_best_unet.pt"
+                save_path = f"data/preview/infer_{args.model}.png"
+            elif args.model == "resenc_unet":
+                model = ResEncUNet(in_channels=1, num_classes=4, base=16, norm="gn").to(device)
+                ckpt = "checkpoints/cnn/resenc/best_resenc_unet_512.pt"
+                save_path = f"data/preview/infer_{args.model}.png"
+            elif args.model == "segformer":
+                model = SegFormerB0(num_classes=4).to(device)
+                ckpt = "checkpoints/vit/best_segformer.pt"
+                save_path = f"data/preview/infer_{args.model}.png"
+            elif args.model == "convnextv2":
+                model = ConvNextV2(num_classes=4, embed_dim=256).to(device)
+                ckpt = "checkpoints/vit/convnext/best_convnextv2_512.pt"
+                save_path = f"data/preview/infer_{args.model}.png"
+            elif args.model == "spiking_resenc_unet":
+                model = SpikingResEncUNet(in_channels=1, num_classes=4, base=16, T=args.T, norm="gn").to(device)
+                ckpt = f"checkpoints/snn/res enc/best_spiking_resenc_unet_512_T{args.T}_gn_.pt"
+                save_path = f"data/preview/infer_{args.model}_T{args.T}.png"
+            else:
+                model = SpikingUNet(in_channels=1, num_classes=4, base=16, T=args.T).to(device)
+                ckpt = f"checkpoints/snn/T{args.T}/best_spiking-unet_T{args.T}_512.pt"
+                save_path = f"data/preview/infer_{args.model}_T{args.T}.png"
 
+            model.load_state_dict(torch.load(ckpt, map_location=device, weights_only=True))
+            model.eval()
+            preds = model(image.to(device)).argmax(dim=1).cpu().numpy()
             fig, axes = navcam_gt_model(image, mask, preds, args.model, invalids)
+            plt.tight_layout()
+            plt.savefig(save_path, dpi=150)
         else:
-            logits_unet = unet(image.to(device))
-            logits_segformer = segformer(image.to(device))
-            logits_spiking = spiking_unet(image.to(device))
+            specs = [
+                ("U-Net\n(55.5 mJ)",          UNet(1, 4, 16),                             "checkpoints/cnn/e01_best_unet.pt"),
+                ("ResEncU-Net\n(70.4 mJ)",    ResEncUNet(1, 4, 16, norm="gn"),            "checkpoints/cnn/resenc/best_resenc_unet_512.pt"),
+                ("ConvNeXtV2*\n(34.4 mJ)",    ConvNextV2(4, embed_dim=256),               "checkpoints/vit/convnext/best_convnextv2_512.pt"),
+                ("SegFormer-B0*\n(35.8 mJ)",  SegFormerB0(4),                             "checkpoints/vit/best_segformer.pt"),
+                ("SpikingResEnc\n(11.6 mJ)",  SpikingResEncUNet(1, 4, 16, T=4, norm="gn"),"checkpoints/snn/res enc/best_spiking_resenc_unet_512_T4_gn_.pt"),
+            ]
+            preds_dict = {}
+            x_dev = image.to(device)
+            for label, m, ckpt in specs:
+                m = m.to(device)
+                m.load_state_dict(torch.load(ckpt, map_location=device, weights_only=True))
+                m.eval()
+                preds_dict[label] = m(x_dev).argmax(dim=1).cpu().numpy()
+                del m
 
-            preds_unet = logits_unet.argmax(dim=1).cpu().numpy()
-            preds_segformer = logits_segformer.argmax(dim=1).cpu().numpy()
-            preds_spiking = logits_spiking.argmax(dim=1).cpu().numpy()
+            fig, axes = models_grid(image, mask, preds_dict, invalids)
+            save_path = "data/preview/infer_models.png"
+            fig.savefig(save_path, dpi=220, bbox_inches="tight", pad_inches=0.05)
+            if os.path.isdir("paper/figures"):
+                fig.savefig("paper/figures/infer_models.png", dpi=220, bbox_inches="tight", pad_inches=0.05)
 
-            fig, axes = models(image, mask, preds_unet, preds_segformer, preds_spiking, invalids)
-
-
-    plt.tight_layout()
-
-    plt.savefig(save_path, dpi=150)
+    plt.close(fig)
     print(f"Saved {save_path}.")
 
 

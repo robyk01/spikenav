@@ -30,6 +30,7 @@
 | `E06` | Spiking U-Net | SNN | 8 | 1.94 | 19.37 MAC + 17.04 SOP | 104.41 | 61.50 | 20.40 | 83.61 | 82.92 | 70.23 | 9.23 | 21.32% | Colab A100, 13 shards, `GroupNorm(8)`, best ep 12/12 (Val mIoU 57.79%), `bs=8`, `lr=1e-3` (`best_spiking-unet_T8.pt`; slower BPTT convergence under fixed 12 ep; idealized all-SOP upsample: 32.90 mJ) |
 | `E07` | Spiking ResEnc U-Net | SNN | 4 | 3.36 | 0.042 MAC + 12.714 SOP | 11.64 | 70.49 | 9.35 | 89.09 | 84.66 | 81.33 | 26.89 | 21.12% | Colab L4, 13 shards, `GroupNorm(8)`, Full-SOP (`Upsample` + single Conv), `12 ep`, `lr=1e-3` (Val mIoU `67.93%`, Test Loss `0.3009`; `checkpoints/snn/res enc/best_spiking_resenc_unet_512_T4_gn_.pt`) |
 | `E08` | ResEnc U-Net | CNN | — | 3.36 | 15.292 MAC | 70.35 | 78.62 | 3.14 | 96.54 | 92.63 | 94.19 | 31.13 | N/A | Colab L4, 13 shards, `GroupNorm(8)`, matched ANN twin to `E07`, `12 ep`, `bs=16`, `lr=1e-3` (Val mIoU `74.72%`, Test Loss `0.1716`; `best_resenc_unet_512.pt`) |
+| `E09` | ConvNeXtV2-Atto + All-MLP | CNN | — | 3.81 | 7.484 MAC | 34.43 | 82.55 | 2.92 | 98.41 | 93.64 | 96.58 | 41.54 | N/A | Colab L4, 13 shards, best ep 13/15 (Val mIoU `87.26%`), `bs=16`, `lr=6e-5` + CosineAnnealingLR, ImageNet-1K `facebook/convnextv2-atto-1k-224` + `H/4` All-MLP head (`embed_dim=256`, Test Loss `0.1632`; `best_convnextv2_512.pt`) |
 
 ---
 
